@@ -1,81 +1,73 @@
-# Torrent Uploader 2
+# Torrent Uploader 3
 
 *[Version française](README.fr.md)*
 
-A Windows application (Python + tkinter) that sends `.torrent` files and **magnet** links to a
-**ruTorrent / rTorrent** seedbox, letting you pick the destination folder and the label each time.
+A Windows application that sends `.torrent` files and **magnet** links to a **ruTorrent / rTorrent**
+seedbox, letting you pick the destination folder and the label each time. Version 3 is a complete
+rewrite in **Rust** (Tauri 2): a single 4 MB executable that starts instantly, with a translucent
+"liquid glass" interface on a Windows 11 Mica backdrop, and a send engine built for reliability.
 
-![Main window](docs/images/principale-clair.png)
+![Main window](docs/images/principale-sombre.png)
 
-> The user interface is in French; the screenshots below show it as it is.
+> The user interface is in French; the screenshots show it as it is.
 
 Torrents can come in three ways:
 
-- **from Windows**: double-click a `.torrent`, click a magnet link, or drag and drop onto the
-  application or its shortcut;
+- **from Windows**: double-click a `.torrent`, click a magnet link, or drag and drop onto the window
+  or its desktop shortcut;
 - **from the browser** (Chrome or Edge, with the companion extension): a downloaded `.torrent` is
-  sent to the application automatically, and right-clicking a link offers "Envoyer vers la seedbox";
-- **by hand**: the "Ajouter" button, or <kbd>Ctrl</kbd> + <kbd>V</kbd> to paste a link.
+  sent to the application automatically, right-clicking a link offers "Envoyer vers la seedbox", and
+  the extension popup lists every magnet and `.torrent` link of the current page;
+- **by hand**: the "Ajouter" button (<kbd>Ctrl</kbd> + <kbd>O</kbd>), or <kbd>Ctrl</kbd> +
+  <kbd>V</kbd> to paste links.
 
 ## Contents
 
 1. [Installation](#1-installation)
 2. [First launch](#2-first-launch)
 3. [Everyday use](#3-everyday-use)
-4. [Windows integration](#4-windows-integration)
-5. [Chrome and Edge extension](#5-chrome-and-edge-extension)
-6. [Watched folder](#6-watched-folder)
-7. [Settings](#7-settings)
-8. [Data and security](#8-data-and-security)
-9. [Upgrading from version 1](#9-upgrading-from-version-1)
-10. [Uninstalling](#10-uninstalling)
-11. [Troubleshooting](#11-troubleshooting)
-12. [How it works](#12-how-it-works)
-13. [Development](#13-development)
+4. [Reliability](#4-reliability)
+5. [Windows integration](#5-windows-integration)
+6. [Chrome and Edge extension](#6-chrome-and-edge-extension)
+7. [Watched folder and automatic sending](#7-watched-folder-and-automatic-sending)
+8. [Settings](#8-settings)
+9. [Data and security](#9-data-and-security)
+10. [Upgrading from version 2](#10-upgrading-from-version-2)
+11. [Uninstalling](#11-uninstalling)
+12. [Troubleshooting](#12-troubleshooting)
+13. [How it works](#13-how-it-works)
+14. [Development](#14-development)
 
 ## 1. Installation
 
-**Quickest: the standalone executable.** Download `TorrentUploader.exe` and the extension zip from
-the [latest release](https://github.com/DanikumaSpinecho/torrentuploader/releases/latest). No Python needed: put the `.exe` in a folder of its own (for example
-`Documents\Torrent Uploader`) and double-click it. The same `.exe` also serves as the browser
-extension's relay. The rest of this section is about running from source.
+Download `TorrentUploader.exe` and the extension zip from the
+[latest release](https://github.com/DanikumaSpinecho/torrentuploader/releases/latest). Put the `.exe`
+in a folder of its own (for example `Documents\Torrent Uploader`) and double-click it.
 
-**Requirements (running from source)**
+**Requirements**
 
-- Windows 10 or 11.
-- **Python 3.8 or later** from [python.org](https://www.python.org/downloads/). Keep the default
-  installer options (they install `pythonw.exe` and the `.pyw` file association).
+- Windows 10 or 11, with the Microsoft Edge **WebView2** runtime (built into Windows 11 and kept up to
+  date on Windows 10 by Windows Update). Nothing else to install: no Python, no runtime.
 - A **ruTorrent** seedbox: its address, your user name and password.
 - Optional: **Google Chrome** or **Microsoft Edge**, for the extension.
 
-> **Beware of the Microsoft Store "Python".** If the `python` command opens the Microsoft Store,
-> Python is not really installed: install it from python.org. The application refuses to register
-> itself with Windows using that placeholder.
-
-**Setup**
-
-1. Copy the **Torrent Uploader** folder wherever you like (for example `Documents`). Nothing else
-   needs installing.
-2. If you want the browser extension, also copy the extension folder to a place where it will stay:
-   the browser reads it permanently.
-3. Optional: to **drag and drop straight into the window**, run `pip install tkinterdnd2`. Without
-   it everything else works (Add button, shortcut, pasting, browser).
+The same `.exe` is also the browser extension's relay (see §6).
 
 ## 2. First launch
 
-Double-click **TorrentUploader.exe** — or, from source, **Torrent Uploader.pyw** (or **Torrent Uploader.bat**). On the very first launch the
-settings window opens by itself:
+On the very first launch the settings window opens by itself:
 
 ![Settings](docs/images/parametres.png)
 
 1. **Adresse de ruTorrent**: the address you open in your browser, e.g.
    `https://myseedbox.com/rutorrent`. You can paste it as is, even ending with `/php/addtorrent.php`.
-2. **Identifiant** and **Mot de passe**: your web interface credentials.
+2. **Utilisateur** and **Mot de passe**: your web interface credentials.
 3. Click **Tester la connexion**: the number of torrents, labels and folders found is displayed.
 4. **Enregistrer**.
 
-> **Tip:** then open **Intégration** and click **Activer** (see §4). That is what lets `.torrent`
-> files and magnet links open with a single click, and what makes the browser extension work.
+> **Tip:** then click the plug icon in the title bar (**Intégration**) and **Activer** (see §5). That
+> is what lets `.torrent` files and magnet links open with a single click, and what makes the browser
+> extension work.
 
 ## 3. Everyday use
 
@@ -83,46 +75,74 @@ settings window opens by itself:
 
 | How | What happens |
 |---|---|
-| Click the dashed area, or "Ajouter" | Pick `.torrent` files (several at once allowed). |
-| Drag and drop files or a folder | Onto the window (with `tkinterdnd2`), the desktop shortcut or `Torrent Uploader.bat`. A folder brings all the `.torrent` files it contains. |
-| <kbd>Ctrl</kbd> + <kbd>V</kbd> or "Coller un lien" | Adds the magnet links, `.torrent` addresses and file paths found in the clipboard. |
+| Drag and drop files or a folder | Onto the window, or onto the desktop shortcut. A folder brings all the `.torrent` files it contains. |
+| "Ajouter" or "Parcourir…" (<kbd>Ctrl</kbd> + <kbd>O</kbd>) | Pick `.torrent` files (several at once allowed). |
+| "Coller" or <kbd>Ctrl</kbd> + <kbd>V</kbd> | Adds the magnet links, `.torrent` addresses and file paths found in the clipboard. |
 | Double-click a `.torrent`, click a magnet link | Once the Windows integration is enabled. |
-| From the browser | With the extension: a `.torrent` download, or a right-click on a link. |
+| From the browser | With the extension: a `.torrent` download, a right-click on a link, or the links found on the page. |
 
-The same torrent enters the list only once, even if it arrives once as a file and once as a magnet
+The same torrent enters the queue only once, even if it arrives once as a file and once as a magnet
 link: the application compares their info-hashes. If the application is already open, anything new
 joins the existing window, which comes to the front.
 
 **Choosing the destination**
 
 - **Dossier** (folder) and **Étiquette** (label) offer what is actually used on the seedbox, read at
-  start-up and by **Actualiser** (<kbd>F5</kbd>). You can also type a new value.
-- The **star** ★ on the right makes the value a **favourite**: it stays at the top of the list.
+  start-up and with the refresh button (<kbd>F5</kbd>). You can also type a new value; the lists
+  filter as you type and can be driven with the arrow keys.
+- The **star** ★ makes the value a **favourite**: it stays at the top of the list.
 - Empty folder: the torrent goes to rTorrent's default folder.
 - The lists stay available even when the seedbox does not answer (with the date they were read).
 
 **Sending**
 
-Click **Envoyer vers la seedbox** (or <kbd>Ctrl</kbd> + <kbd>Enter</kbd>). Each row shows its
-**state**; double-click a row to see the full details.
+Click **Envoyer** (or <kbd>Ctrl</kbd> + <kbd>Enter</kbd>). The button fills up as the queue goes, and
+each row shows its **state**:
 
 | State | Meaning |
 |---|---|
-| Ajouté (confirmé) | The application checked that the torrent is on the seedbox. |
-| Ajouté (confirmé malgré une erreur passagère) | The seedbox answered with an error, but the torrent did arrive. |
-| Ajouté (après réparation du cache ruTorrent) | ruTorrent was stuck; the application repaired it and resent the torrent (see §11). |
-| Envoyé (non confirmé) | Accepted by the seedbox, but could not be checked (`http` address with no known hash, or slow seedbox). |
-| Échec : … | The reason is given. "Réessayez dans un instant" means a temporary problem. |
+| En attente | Waiting to be sent. |
+| Envoi… / Vérification… | Being sent, then looked up on the seedbox. |
+| Ajouté | The application checked that the torrent is on the seedbox (sometimes "confirmé malgré une erreur passagère": the seedbox answered with an error, but the torrent did arrive). |
+| Transmis | Accepted by the seedbox but not confirmed (an `http` address, or a seedbox too slow to list it within 15 s). |
+| Nouvel essai | Temporary failure (seedbox busy or restarting): sent again automatically, see §4. |
+| Échec | Refused for good; the reason is given. Clicking "Envoyer" again retries it. |
 
-Options under the destination: **Démarrer le torrent immédiatement** (otherwise it is added
-stopped) and **Vider la liste après un envoi réussi** (clear sent rows).
+Options under the destination: **Démarrer immédiatement** (otherwise the torrent is added stopped)
+and **Retirer de la liste après l'envoi**. Hover a row and click × to remove it; the bin button
+removes the rows already added (<kbd>Shift</kbd> + click: everything).
 
-**Keyboard shortcuts**: <kbd>Ctrl</kbd> + <kbd>V</kbd> paste links · <kbd>Del</kbd> remove selected
-rows · <kbd>F5</kbd> refresh labels and folders · <kbd>Ctrl</kbd> + <kbd>Enter</kbd> send.
+**Keyboard shortcuts**: <kbd>Ctrl</kbd> + <kbd>O</kbd> add files · <kbd>Ctrl</kbd> + <kbd>V</kbd>
+paste links · <kbd>Ctrl</kbd> + <kbd>Enter</kbd> send · <kbd>F5</kbd> refresh labels and folders ·
+<kbd>Ctrl</kbd> + <kbd>,</kbd> settings.
 
-## 4. Windows integration
+![Light theme](docs/images/principale-clair.png)
 
-**Intégration** button in the header, then **Activer**.
+## 4. Reliability
+
+Version 3 is designed so that a torrent is never silently lost:
+
+- **Persistent queue.** The queue is saved to disk on every change, together with a copy of each
+  `.torrent`: closing the application, a crash or deleting the original file loses nothing. Rows
+  interrupted mid-send are simply sent again.
+- **Automatic retries.** Inside a send, a failed add is retried after 1 s and 3 s. If the seedbox is
+  still unavailable, the row goes to "Nouvel essai" and the whole batch is retried after 10 s, 30 s
+  and 90 s. Permanent refusals are never retried automatically.
+- **No duplicates after an error.** When the seedbox answers with an error, the application first
+  checks whether the torrent arrived anyway before sending it again.
+- **ruTorrent cache repair.** A known ruTorrent bug (fixed in 5.3.13) corrupts its internal cache when
+  a page loads while rTorrent restarts, making every add fail. The application detects it (rTorrent
+  answers but ruTorrent does not), rebuilds the cache and resends.
+- **Grouped confirmation.** All torrents of a batch are added first, then confirmed with a single
+  request polled for up to 15 s, instead of one slow check per torrent.
+- **Refreshing the lists** retries on its own after 15 s, 30 s, 1 min, 2 min and 5 min, and keeps the
+  lists it already knows when rTorrent restarts with an empty list.
+- **Single instance**, guarded by the local service: a second launch hands its items to the open
+  window in a few milliseconds.
+
+## 5. Windows integration
+
+Plug icon in the title bar (**Intégration**), then **Activer**.
 
 ![Integration window](docs/images/integration.png)
 
@@ -136,41 +156,47 @@ Once enabled:
 
 **Raccourci sur le Bureau** creates a desktop icon you can drop `.torrent` files onto.
 
-> **No administrator rights.** Everything is written to your own Windows profile, and
-> **Désactiver** removes exactly what was added — without touching anything another program
-> registered.
+> **No administrator rights.** Everything is written to your own Windows profile
+> (`HKEY_CURRENT_USER`), and **Retirer** removes exactly what was added — without touching anything
+> another program registered.
 
 > **Another torrent client installed?** The application never takes its place by force: it adds
-> itself to the "Open with" menu. To make it the default, click **Applications par défaut…**:
-> Windows requires you to make that choice yourself.
+> itself to the "Open with" menu. To make it the default, click **Applications par défaut…**: Windows
+> requires you to make that choice yourself.
 
-If you move the application folder or reinstall Python, just launch the application once: the
-integration updates itself (or click **Mettre à jour**).
+If you move `TorrentUploader.exe`, just launch it once from its new place: the integration updates
+itself. If **another copy** is registered (for example version 2), the window says so and **Activer**
+makes this copy the one Windows and the extension use.
 
-## 5. Chrome and Edge extension
+## 6. Chrome and Edge extension
 
 The extension forwards the torrents you meet in the browser to the application:
 
 - **automatic capture**: as soon as a `.torrent` download finishes, the application adds it to its
-  queue, wherever you saved it;
+  queue, wherever you saved it (each download is sent only once);
 - **right-click** on a magnet or `.torrent` link → "Envoyer vers la seedbox (Torrent Uploader)". On a
-  private tracker the file is read with your logged-in session on that site.
+  private tracker the file is read with your logged-in session on that site;
+- **links on the page**: the popup lists the magnet and `.torrent` links of the current page; tick
+  the ones you want and click "Envoyer";
+- **never lost**: if the application cannot be reached, the send is kept in a queue (number shown on
+  the icon) and retried automatically after 1, 2, 5, 10, 30 then 60 minutes — or right away from the
+  popup;
+- **recent sends** are listed in the popup.
 
-It needs **no configuration**: it finds the application on its own and **starts it if it is
-closed** (native messaging).
+It needs **no configuration**: it finds the application on its own and **starts it if it is closed**
+(native messaging).
 
 **Installing in Chrome**
 
-1. In the application: **Intégration → Activer**. This is required: it declares the relay to the
-   application to Chrome.
-2. In Chrome, open `chrome://extensions`.
+1. In the application: **Intégration → Activer**. This is required: it declares the relay to Chrome.
+2. Unzip the extension to a folder where it will stay, then open `chrome://extensions`.
 3. Top right, turn on **Developer mode**.
 4. Click **Load unpacked** and choose the extension folder (the one containing `manifest.json`).
 5. Click the extensions icon (puzzle piece), then the pin next to "Torrent Uploader".
 6. Click that icon: a **green dot** confirms everything is ready.
 
-**Edge**: same steps at `edge://extensions` — "Developer mode" is at the bottom left, then
-"Load unpacked".
+**Edge**: same steps at `edge://extensions` — "Developer mode" is at the bottom left, then "Load
+unpacked".
 
 ![Extension popup](docs/images/extension-fenetre.png)
 
@@ -183,146 +209,154 @@ closed** (native messaging).
 
 | Setting | Effect |
 |---|---|
-| Envoyer les .torrent téléchargés | Automatic capture (on by default). When off, only the right-click sends. |
-| Supprimer ensuite le fichier téléchargé | The `.torrent` leaves your download folder and history; the application keeps a copy until it is sent. |
-| Afficher une notification | Without notifications, the result is still shown on the icon (green ✓ or red !). |
+| Envoyer les .torrent téléchargés | Automatic capture (on by default). When off, only the right-click and the popup send. |
+| Supprimer ensuite le fichier téléchargé | The `.torrent` leaves your download folder and history once the application has its own copy. |
+| Afficher une notification | Without notifications, the result is still shown on the icon (green ✓, red !, or the number of queued sends). |
+| File d'attente et historique | Retry or clear the queued sends, clear the history. |
 | Connexion manuelle | Fallback when native messaging is impossible: token and port copied from the application (Intégration → Connexion manuelle). The application must then be open. |
 
 ![Extension options](docs/images/extension-options.png)
 
-> **Sending immediately.** By default, torrents received from the browser wait in the queue until
-> you click "Envoyer". To send them right away, tick in the application **Intégration → "Envoyer
-> aussitôt à la seedbox tout torrent reçu automatiquement"**: the folder and label shown in the main
-> window are then used.
+## 7. Watched folder and automatic sending
 
-## 6. Watched folder
+In the main window, under the **Envoyer** button:
 
-Optional, in **Intégration**: the application can watch a folder (Downloads by default) and import
-each new `.torrent` that appears there. Useful with a browser other than Chrome or Edge; pointless
-with the extension.
+- **Dossier surveillé**: the application watches a folder (Downloads by default; click the path to
+  change it) and imports each new `.torrent` that appears there. Useful with a browser other than
+  Chrome or Edge; pointless with the extension. Files already there are ignored, and a file still
+  being written is only taken once complete and valid.
+- **Envoyer dès réception**: torrents received from the browser, from a double-click or from the
+  watched folder are sent to the seedbox straight away, with the folder and label shown above.
+  Otherwise they wait in the queue until you click "Envoyer".
 
-- Files already present at start-up are ignored: only new ones count.
-- A download in progress (`.crdownload`) is only taken once complete.
-- An error page saved under a `.torrent` name is discarded.
-
-## 7. Settings
+## 8. Settings
 
 | Setting | Use |
 |---|---|
 | Vérifier le certificat SSL | Untick only for a seedbox with a self-signed certificate. |
-| Délai réseau | Maximum time to wait for the seedbox (60 s by default). |
-| Lire les étiquettes et les dossiers au démarrage | Otherwise use "Actualiser". |
-| Apparence | Automatic (follows Windows), light or dark. |
+| Actualiser au démarrage | Read the labels and folders at start-up (otherwise use the refresh button). |
+| Délai d'attente | Maximum time to wait for the seedbox (60 s by default). |
+| Apparence | Système (follows Windows), Clair or Sombre. |
 
-![Dark theme](docs/images/principale-sombre.png)
+## 9. Data and security
 
-## 8. Data and security
+Your settings are stored in your Windows profile, not next to the program: the `.exe` can be copied,
+shared or replaced without ever carrying a password.
 
-Your settings are stored in your Windows profile, not next to the program: the application folder
-can be copied, shared or replaced without ever carrying a password.
-
-Location: `%APPDATA%\TorrentUploader` (paste it into the Explorer address bar).
+Location: `%APPDATA%\TorrentUploader` (paste it into the Explorer address bar, or Intégration →
+Connexion manuelle → "Ouvrir le dossier de données").
 
 | File | Contents |
 |---|---|
 | `config.json` | Settings, seedbox address and credentials, favourites, last lists read. |
+| `file-attente.json` | The queue (§4). |
+| `recus\` | Copies of the queued `.torrent` files, deleted once sent (or after a week). |
 | `ipc_token.txt` | Local service key (created automatically). |
 | `erreurs.log` | Error log, useful when something goes wrong. |
-| `recus\` | Copies of `.torrent` files received from the browser, deleted once sent (or after a week). |
-| `native-host\` | Relay used by the browser extension. |
+| `native-host\` | Declaration of the relay used by the browser extension. |
 
 > **Password.** It is stored in plain text in `config.json`, protected by your Windows session
 > permissions. Do not share that file.
 
 The application listens on the loopback interface (`127.0.0.1`, port 38471) to keep a single window
 open and receive items. This service is unreachable from the network, rejects any request without
-its key, and a web page can neither drive it nor read its answers. The extension relay can only be
-used by the declared extension.
+its key (compared in constant time), only accepts a local `Host` header, and a web page can neither
+drive it nor read its answers. The extension relay can only be used by the declared extension.
 
-## 9. Upgrading from version 1
+## 10. Upgrading from version 2
 
-- **Your settings are carried over automatically** if version 2 replaces version 1 in the same
-  folder: on first launch the old `config.json` is moved to your profile (§8). Otherwise, copy it
-  yourself to `%APPDATA%\TorrentUploader`.
-- **The Windows integration updates itself** if it was enabled; the extension link is added.
-- **The extension must be replaced**: remove the old one from `chrome://extensions`, then load the
-  new one (§5). It no longer needs the token.
-- `Activer l'integration Windows.bat`, `Desactiver l'integration Windows.bat` and
-  `windows_integration.py` are gone: everything goes through the **Intégration** button.
+- **Your settings are kept as they are**: version 3 reads the same `%APPDATA%\TorrentUploader`
+  folder and the same `config.json`.
+- **Windows integration**: version 2 registered the Python script. Open **Intégration**: the window
+  reports "another copy is registered"; click **Activer** to switch to `TorrentUploader.exe`. If the
+  old copy has been deleted, the switch happens on its own at start-up.
+- **Extension**: replace the extension folder's content with version 3 and click the reload arrow in
+  `chrome://extensions` (or remove it and load it again). Its identifier does not change.
+- Python, `Torrent Uploader.pyw` and `Torrent Uploader.bat` are no longer needed.
 
-## 10. Uninstalling
+## 11. Uninstalling
 
-1. In the application: **Intégration → Désactiver**.
+1. In the application: **Intégration → Retirer**.
 2. In `chrome://extensions`: **Remove** the extension.
-3. Delete the application and extension folders, and the desktop shortcut.
+3. Delete `TorrentUploader.exe`, the extension folder and the desktop shortcut.
 4. To erase your settings too: delete `%APPDATA%\TorrentUploader`.
 
-## 11. Troubleshooting
+## 12. Troubleshooting
 
 | Symptom | Likely cause and fix |
 |---|---|
 | "Authentification refusée (HTTP 401)" | Wrong user name or password. |
 | "Page introuvable (HTTP 404)" | The address does not point to ruTorrent: check it in a browser. |
-| "Erreur SSL" | Self-signed certificate: untick "Vérifier le certificat SSL". |
-| "Erreur interne de la seedbox (HTTP 500)" | rTorrent is busy or restarting. The application retries on its own (after 15 s, 30 s, 1 min, 2 min, 5 min) and keeps the lists it already knows. |
-| Sends fail repeatedly while ruTorrent works in the browser | Known ruTorrent bug (before 5.3.13): its internal cache gets corrupted if a page loads while rTorrent restarts. The application repairs it and resends the torrent. You can also reload ruTorrent in the browser. |
-| Folders or labels missing from the lists | Click "Actualiser" (<kbd>F5</kbd>). The lists only show what at least one torrent uses; type any other value and make it a favourite ★. |
-| The extension icon says "Liaison non activée" | Enable the integration in the application (§4), then reopen the extension popup. |
+| SSL / certificate error | Self-signed certificate: untick "Vérifier le certificat SSL". |
+| "Erreur interne de la seedbox (HTTP 500)" | rTorrent is busy or restarting. The application retries on its own (§4) and keeps the lists it already knows. |
+| Sends fail repeatedly while ruTorrent works in the browser | ruTorrent cache bug: the application repairs it and resends (§4). You can also reload ruTorrent in the browser. |
+| Folders or labels missing from the lists | Click refresh (<kbd>F5</kbd>). The lists only show what at least one torrent uses; type any other value and make it a favourite ★. |
+| The extension icon says "Liaison non activée" | Enable the integration in the application (§5), then reopen the extension popup. |
+| A number on the extension icon | Sends waiting for the application: open it, or click "Réessayer maintenant" in the popup. |
 | A downloaded `.torrent` does not reach the application | Check in the extension popup that "Envoyer les .torrent téléchargés" is ticked. The file name must end with `.torrent`. |
-| Nothing happens when double-clicking a `.torrent` | Intégration → Mettre à jour. If another client has priority, use "Open with" or "Applications par défaut…". |
-| "Le service local n'a pas pu démarrer (port 38471 occupé)" | Another program uses that port. Change it in `config.json` (`ipc_port` key); the extension adapts by itself. |
-| The application does not open | Run `Torrent Uploader.bat`: it reports a missing or unusable Python. A start-up error is shown in a window, with details in `%APPDATA%\TorrentUploader\erreurs.log`. |
+| Nothing happens when double-clicking a `.torrent` | Intégration → Activer. If another client has priority, use "Open with" or "Applications par défaut…". |
+| "Le port 38471 est occupé" | Another program uses that port. Change it in `config.json` (`ipc_port` key); the extension adapts by itself. |
+| The window stays blank | The WebView2 runtime is missing or broken: install it from Microsoft ("Evergreen Bootstrapper"). Details in `erreurs.log`. |
 
-## 12. How it works
+## 13. How it works
 
-- **Sending**: ruTorrent's `php/addtorrent.php` (file as `multipart/form-data`, magnet link or
-  address in the `url` field), with the folder (`dir_edit`) and the label (`label`).
-- **Reading the lists**: a direct XML-RPC request to rTorrent through the `httprpc` plugin (four
-  fields per torrent), immune to ruTorrent's cache; falls back to `mode=list` when needed.
+- **Sending**: ruTorrent's `php/addtorrent.php` (file as `multipart/form-data`, magnet link or address
+  in the `url` field), with the folder (`dir_edit`) and the label (`label`). Basic authentication,
+  with Digest (MD5, MD5-sess) when the server asks for it.
+- **Reading the lists**: a direct XML-RPC request to rTorrent through the `httprpc` plugin
+  (`d.multicall2`, four fields per torrent), immune to ruTorrent's cache; falls back to `mode=list`
+  when needed.
 - **Confirmation**: the torrent's info-hash (SHA-1 of its `info` section, or the magnet's) is looked
   up on the seedbox.
-- **Browser**: the extension talks to a native messaging host (a Python relay started by the
-  browser), which forwards to the application or starts it.
+- **Browser**: the extension talks to a native messaging host — `TorrentUploader.exe` itself, started
+  by the browser with the extension's origin as argument — which answers in a few milliseconds,
+  forwards to the application, or starts it.
 
 **Command line**
 
 | Command | Effect |
 |---|---|
-| `python torrent_uploader.py file.torrent "magnet:?…"` | Opens the application with these items queued |
-| `python torrent_uploader.py --register` / `--unregister` | Enables / removes the integration |
-| `python torrent_uploader.py --status` | Shows the integration state |
-| `python torrent_uploader.py --version` | Shows the version |
+| `TorrentUploader.exe file.torrent "magnet:?…"` | Opens the application with these items queued |
+| `TorrentUploader.exe --register` / `--unregister` | Enables / removes the integration |
+| `TorrentUploader.exe --status` | Shows the integration state |
+| `TorrentUploader.exe --version` | Shows the version |
 
-## 13. Development
+## 14. Development
 
 | Path | Role |
 |---|---|
-| `torrent_uploader.py` | entry point (launched by Windows: keep its name and location stable) |
-| `Torrent Uploader.pyw`, `Torrent Uploader.bat` | console-less launchers |
-| `native_host.py` | native messaging host, started by the browser |
-| `tuploader/torrentfile.py` | `.torrent` (bencode) and magnet link parsing |
-| `tuploader/rutorrent.py` | ruTorrent client: adding, lists, retries |
-| `tuploader/service.py` | local service: single instance, receiving items |
-| `tuploader/nativehost.py` | browser → application relay (starts the app if needed) |
-| `tuploader/winintegration.py` | Windows associations, native host, shortcut |
-| `tuploader/ui/` | user interface: light/dark theme, widgets, windows |
-| `tuploader/paths.py`, `config.py` | data locations, settings |
-| `tests/` | unit tests (`unittest`) and an end-to-end test in Chrome (`tests/e2e`) |
+| `src-tauri/src/main.rs` | entry point: application, native host or command line; single instance |
+| `src-tauri/src/engine.rs` | queue, sending, retries, confirmation, lists, watched folder |
+| `src-tauri/src/rutorrent.rs` | ruTorrent client (Basic/Digest, XML-RPC, `mode=list`, cache repair) |
+| `src-tauri/src/torrent.rs`, `xmlrpc.rs` | `.torrent` (bencode) and magnet parsing; XML-RPC |
+| `src-tauri/src/service.rs` | local service: single instance, receiving items, token |
+| `src-tauri/src/nativehost.rs` | browser → application relay (starts the app if needed) |
+| `src-tauri/src/integration.rs` | Windows associations, native host, shortcut |
+| `src-tauri/src/commands.rs`, `config.rs`, `paths.rs` | interface commands, settings, data locations |
+| `ui/` | the interface (HTML, CSS, JavaScript, no framework) |
+| `chrome-extension/` | the Chrome / Edge extension (Manifest V3) |
+| `tests/e2e/` | end-to-end test in a real Chrome (extension → host → application) |
 | `tools/` | icons, screenshots, PDF manual, distribution build |
 
+Requirements: [Rust](https://rustup.rs/) (stable, MSVC toolchain with the Visual Studio C++ build
+tools). Node.js and Chrome for the end-to-end test, the screenshots and the PDF manual.
+
 ```bash
-python -m unittest discover -s tests -t .
-python tests/e2e/run_e2e.py --extension chrome-extension
-python tools/build_exe.py      # dist/TorrentUploader.exe (pip install pyinstaller)
+cd src-tauri
+cargo test                     # unit tests (sandboxed)
+cargo build --release          # target/release/TorrentUploader.exe
+cd ..
+python tests/e2e/run_e2e.py --exe src-tauri/target/release/TorrentUploader.exe
+node tools/make_screenshots.mjs
 python tools/build_dist.py
 ```
 
-The unit tests run in a sandbox: data redirected to a temporary folder, fake ruTorrent servers on
-the loopback interface, registry limited to a test key deleted afterwards. The end-to-end test
-(Node.js and Chrome required) temporarily points Chrome's native host registry key at a test host,
-then restores it. `tools/build_dist.py` builds `Torrent Uploader - Distribution` next to the project:
-application, extension (without its private key), PDF and HTML manual (`docs/notice.html`, in
-French) and a `.zip` of everything.
+The unit tests run in a sandbox: data redirected to a temporary folder, fake ruTorrent servers on the
+loopback interface, registry limited to a test key deleted afterwards. The end-to-end test runs the
+real executable in a sandbox and temporarily points Chrome's native host registry key at it, then
+restores it. `tools/build_dist.py` builds `Torrent Uploader - Distribution` next to the project:
+executable, extension (without its private key), PDF and HTML manual (`docs/notice.html`, in French)
+and a `.zip` of everything.
 
 **Contract with the extension**
 

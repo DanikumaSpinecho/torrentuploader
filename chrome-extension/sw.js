@@ -1,9 +1,10 @@
 // Torrent Uploader — service worker (Manifest V3).
 //
 // Rôle : faire parvenir à l'application locale les torrents rencontrés dans le
-// navigateur. Deux sources :
+// navigateur. Trois sources :
 //   1. un téléchargement de .torrent qui se termine (capture automatique) ;
-//   2. le clic droit « Envoyer vers la seedbox » sur un lien.
+//   2. le clic droit « Envoyer vers la seedbox » sur un lien ;
+//   3. les liens repérés sur la page par la fenêtre de l'extension.
 //
 // Deux transports, essayés dans cet ordre :
 //   A. la messagerie native — aucun réglage, et l'application est lancée si
@@ -11,8 +12,11 @@
 //   B. en secours, le service HTTP local de l'application, si un jeton a été
 //      saisi dans les options.
 //
+// Fiabilité : si l'application est injoignable, l'envoi est mis en file d'attente
+// (stockage local) et retenté automatiquement — 1, 2, 5, 10, 30 puis 60 minutes.
+//
 // Rappel MV3 : ce worker n'est pas persistant. Les écouteurs sont enregistrés au
-// premier niveau du module, et rien n'est gardé en mémoire entre deux réveils.
+// premier niveau du module, et tout l'état vit dans chrome.storage.
 
 const HOST = "com.torrentuploader.host";
 const DEFAULTS = {
@@ -23,6 +27,10 @@ const DEFAULTS = {
   port: 38471,
 };
 const MAX_TORRENT_BYTES = 8 * 1024 * 1024;
+const OUTBOX_MAX = 100;
+const HISTORY_MAX = 30;
+const RETRY_MINUTES = [1, 2, 5, 10, 30, 60];
+const ALARM = "tu-outbox";
 
 async function getCfg() {
   return { ...DEFAULTS, ...(await chrome.storage.local.get(DEFAULTS)) };
@@ -50,6 +58,7 @@ async function viaHttp(route, payload, cfg) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ token: cfg.token, ...payload }),
+      signal: AbortSignal.timeout(15000),
     });
     const data = await resp.json().catch(() => ({}));
     return { transport: "http", ...data, status: resp.status, ok: resp.ok && data.ok !== false };
@@ -68,15 +77,48 @@ async function request(action, items) {
   return native;
 }
 
+/** L'application n'a pas pu être jointe : l'envoi doit être retenté plus tard. */
+function isTransient(r) {
+  if (r.ok) return false;
+  if (r.unavailable || r.unreachable) return true;
+  return /ne répond pas|impossible de lancer/i.test(r.error || "");
+}
+
 // --------------------------------------------------------------------------
-//  Retour visuel
+//  Libellés, historique, retour visuel
 // --------------------------------------------------------------------------
 
+function labelOf(item) {
+  if (item && typeof item === "object") {
+    if (item.name) return item.name;
+    if (item.path) return item.path.split(/[\\/]/).pop();
+  }
+  const text = String(item || "");
+  const dn = /[?&]dn=([^&]+)/i.exec(text);
+  if (dn) {
+    try { return decodeURIComponent(dn[1].replace(/\+/g, " ")); } catch (_) { return dn[1]; }
+  }
+  try { return decodeURIComponent(new URL(text).pathname.split("/").pop()) || text.slice(0, 60); } catch (_) { return text.slice(0, 60); }
+}
+
+async function remember(entries, state, message) {
+  const { history = [] } = await chrome.storage.local.get("history");
+  const at = Date.now();
+  // un envoi rattrapé remplace sa ligne « en attente » au lieu de s'y ajouter
+  const labels = new Set(entries.map((e) => e.label));
+  const kept = history.filter((h) => !(h.state === "wait" && labels.has(h.label)));
+  kept.unshift(...entries.map((e) => ({ label: e.label, state, message, at })));
+  await chrome.storage.local.set({ history: kept.slice(0, HISTORY_MAX) });
+}
+
 function explain(result) {
+  if (result.queued) {
+    return `${result.queued > 1 ? `${result.queued} envois mis` : "Envoi mis"} en attente : l'application est injoignable, nouvel essai automatique.`;
+  }
   if (result.ok) {
     const n = result.accepted || 0;
     const what = n > 1 ? `${n} torrents envoyés` : "Torrent envoyé";
-    return `${what} à Torrent Uploader${result.launched ? " (application lancée)" : ""}.`;
+    return `${what} à Torrent Uploader${result.launched ? " (application lancée)" : ""}${result.flushed ? " — envoi en attente rattrapé" : ""}.`;
   }
   if (result.transport === "native" && result.unavailable) {
     return "Liaison avec l'application introuvable. Ouvrez Torrent Uploader, bouton « Intégration », puis « Activer ».";
@@ -91,31 +133,133 @@ function explain(result) {
   return detail ? `Refusé par l'application : ${detail}` : "L'application n'a pas accepté l'envoi.";
 }
 
+async function updateBadge() {
+  const { outbox = [] } = await chrome.storage.local.get("outbox");
+  try {
+    if (outbox.length) {
+      await chrome.action.setBadgeBackgroundColor({ color: "#E08600" });
+      await chrome.action.setBadgeText({ text: String(outbox.length) });
+      await chrome.action.setTitle({ title: `Torrent Uploader — ${outbox.length} envoi(s) en attente` });
+    } else {
+      await chrome.action.setBadgeText({ text: "" });
+      await chrome.action.setTitle({ title: "Torrent Uploader" });
+    }
+  } catch (_) { /* le badge est un confort */ }
+}
+
 async function feedback(result) {
   const ok = !!result.ok;
+  const message = explain(result);
   try {
-    await chrome.action.setBadgeBackgroundColor({ color: ok ? "#12824C" : "#C42B1C" });
-    await chrome.action.setBadgeText({ text: ok ? "✓" : "!" });
-    setTimeout(() => chrome.action.setBadgeText({ text: "" }).catch(() => {}), ok ? 4000 : 12000);
-  } catch (_) { /* le badge est un confort */ }
-  await chrome.storage.session.set({ lastResult: { ok, message: explain(result), at: Date.now() } }).catch(() => {});
+    if (!result.queued) {
+      await chrome.action.setBadgeBackgroundColor({ color: ok ? "#12824C" : "#C42B1C" });
+      await chrome.action.setBadgeText({ text: ok ? "✓" : "!" });
+      setTimeout(() => updateBadge().catch(() => {}), ok ? 4000 : 12000);
+    } else {
+      await updateBadge();
+    }
+  } catch (_) { /* idem */ }
+  await chrome.storage.session.set({ lastResult: { ok, queued: !!result.queued, message, at: Date.now() } }).catch(() => {});
+  chrome.runtime.sendMessage({ type: "changed" }).catch(() => {}); // fenêtre ouverte : se mettre à jour
   const cfg = await getCfg();
   if (!cfg.notify) return;
   try {
     chrome.notifications.create("", {
       type: "basic",
       iconUrl: chrome.runtime.getURL("icons/icon128.png"),
-      title: ok ? "Torrent Uploader" : "Torrent Uploader — envoi impossible",
-      message: explain(result),
+      title: ok ? "Torrent Uploader" : result.queued ? "Torrent Uploader — en attente" : "Torrent Uploader — envoi impossible",
+      message,
     }, () => void chrome.runtime.lastError);
   } catch (_) { /* notifications indisponibles : le badge suffit */ }
 }
 
-async function sendItems(items) {
-  const result = await request("add", items);
+// --------------------------------------------------------------------------
+//  Livraison et file d'attente
+// --------------------------------------------------------------------------
+//
+// Une « entrée » : { item, label, downloadId?, consume? } — item est ce que reçoit
+// l'application (lien, chemin, ou {name, data_b64}).
+
+async function afterDelivery(entries, result) {
+  const errors = result.errors || [];
+  const state = !result.ok ? "err" : errors.length ? "partial" : "ok";
+  await remember(entries, state, state === "ok" ? "" : explain(result));
+  if (!result.ok) return;
+  for (const e of entries) {
+    if (!e.consume || typeof e.downloadId !== "number") continue;
+    // L'application a fait sa propre copie : le fichier peut quitter le disque.
+    try { await chrome.downloads.removeFile(e.downloadId); } catch (_) { /* déjà absent */ }
+    try { await chrome.downloads.erase({ id: e.downloadId }); } catch (_) { /* sans importance */ }
+  }
+}
+
+async function deliver(entries) {
+  if (!entries.length) return { ok: false, error: "rien à envoyer" };
+  const result = await request("add", entries.map((e) => e.item));
+  if (isTransient(result)) {
+    await enqueue(entries);
+    await remember(entries, "wait", "en attente de l'application");
+    const queued = { ...result, queued: entries.length };
+    await feedback(queued);
+    return queued;
+  }
+  await afterDelivery(entries, result);
   await feedback(result);
+  flushOutbox().catch(() => {}); // l'application répond : rattraper la file au passage
   return result;
 }
+
+async function enqueue(entries) {
+  const { outbox = [] } = await chrome.storage.local.get("outbox");
+  const known = new Set(outbox.map((e) => JSON.stringify(e.item)));
+  for (const e of entries) {
+    const key = JSON.stringify(e.item);
+    if (!known.has(key)) { outbox.push({ ...e, at: Date.now(), tries: 0 }); known.add(key); }
+  }
+  await chrome.storage.local.set({ outbox: outbox.slice(-OUTBOX_MAX) });
+  await schedule(0);
+  await updateBadge();
+}
+
+async function schedule(tries) {
+  const delayInMinutes = RETRY_MINUTES[Math.min(tries, RETRY_MINUTES.length - 1)];
+  await chrome.alarms.create(ALARM, { delayInMinutes });
+}
+
+let flushing = null;
+function flushOutbox() {
+  if (!flushing) flushing = doFlush().finally(() => { flushing = null; });
+  return flushing;
+}
+
+async function doFlush() {
+  const { outbox = [] } = await chrome.storage.local.get("outbox");
+  if (!outbox.length) {
+    await chrome.alarms.clear(ALARM);
+    await updateBadge();
+    return { ok: true, empty: true };
+  }
+  const result = await request("add", outbox.map((e) => e.item));
+  if (isTransient(result)) {
+    const tries = Math.max(...outbox.map((e) => e.tries || 0)) + 1;
+    await chrome.storage.local.set({ outbox: outbox.map((e) => ({ ...e, tries })) });
+    await schedule(tries);
+    return result;
+  }
+  // L'application a répondu : chaque élément est accepté ou refusé pour de bon.
+  const { outbox: now = [] } = await chrome.storage.local.get("outbox");
+  const sent = new Set(outbox.map((e) => JSON.stringify(e.item)));
+  await chrome.storage.local.set({ outbox: now.filter((e) => !sent.has(JSON.stringify(e.item))) });
+  await chrome.alarms.clear(ALARM);
+  await afterDelivery(outbox, result);
+  await feedback({ ...result, flushed: true });
+  return result;
+}
+
+chrome.alarms.onAlarm.addListener((alarm) => {
+  if (alarm.name === ALARM) flushOutbox();
+});
+chrome.runtime.onStartup.addListener(() => { updateBadge(); flushOutbox(); });
 
 // --------------------------------------------------------------------------
 //  1. Capture des téléchargements
@@ -126,6 +270,15 @@ async function sendItems(items) {
 // l'application lit le fichier elle-même. Pas de second téléchargement, donc
 // aucun problème de cookies, de jeton à usage unique ou de tracker privé.
 
+async function firstTime(downloadId) {
+  // un même téléchargement ne part qu'une fois, même si le worker redémarre entre-temps
+  const { handled = [] } = await chrome.storage.session.get("handled");
+  if (handled.includes(downloadId)) return false;
+  handled.push(downloadId);
+  await chrome.storage.session.set({ handled: handled.slice(-300) });
+  return true;
+}
+
 chrome.downloads.onChanged.addListener(async (delta) => {
   if (!delta.state || delta.state.current !== "complete") return;
   const [item] = await chrome.downloads.search({ id: delta.id });
@@ -134,14 +287,10 @@ chrome.downloads.onChanged.addListener(async (delta) => {
   const cfg = await getCfg();
   const ours = item.byExtensionId === chrome.runtime.id;   // lancé par notre menu contextuel
   if (!cfg.autoCapture && !ours) return;
+  if (!(await firstTime(item.id))) return;
 
   const consume = !!cfg.removeAfterImport;
-  const result = await sendItems([{ path: item.filename, consume }]);
-  if (result.ok && consume) {
-    // L'application a fait sa propre copie : le fichier peut quitter le disque.
-    try { await chrome.downloads.removeFile(item.id); } catch (_) { /* déjà absent */ }
-    try { await chrome.downloads.erase({ id: item.id }); } catch (_) { /* sans importance */ }
-  }
+  await deliver([{ item: { path: item.filename, consume }, label: labelOf({ path: item.filename }), downloadId: item.id, consume }]);
 });
 
 // --------------------------------------------------------------------------
@@ -149,6 +298,7 @@ chrome.downloads.onChanged.addListener(async (delta) => {
 // --------------------------------------------------------------------------
 
 chrome.runtime.onInstalled.addListener(() => {
+  updateBadge();
   chrome.contextMenus.removeAll(() => {
     // « magnet:* » n'est pas un motif de correspondance valide : l'entrée est
     // proposée sur tous les liens, et le tri se fait au clic.
@@ -170,7 +320,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   if (!target) return;
 
   if (/^magnet:\?/i.test(target)) {
-    await sendItems([target]);
+    await deliver([{ item: target, label: labelOf(target) }]);
     return;
   }
   if (!/^https?:\/\//i.test(target)) {
@@ -182,7 +332,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   //    ce qui est indispensable sur un tracker privé.
   const read = await readInPage(target, tab, info.frameId);
   if (read && read.ok) {
-    await sendItems([{ name: read.name, data_b64: read.data_b64 }]);
+    await deliver([{ item: { name: read.name, data_b64: read.data_b64 }, label: read.name }]);
     return;
   }
   if (read && read.reason === "not-torrent") {
@@ -194,7 +344,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
     await chrome.downloads.download({ url: target, saveAs: false });
   } catch (_) {
     // c) Dernier recours : transmettre l'adresse, la seedbox ira chercher le fichier.
-    await sendItems([target]);
+    await deliver([{ item: target, label: labelOf(target) }]);
   }
 });
 
@@ -243,27 +393,50 @@ async function fetchTorrentInPage(url, maxBytes) {
 }
 
 // --------------------------------------------------------------------------
+//  3. Liens repérés sur la page (fenêtre de l'extension)
+// --------------------------------------------------------------------------
+
+async function sendLinks(tabId, links) {
+  const tab = { id: tabId };
+  const entries = [];
+  let skipped = 0;
+  for (const url of links) {
+    if (/^magnet:\?/i.test(url)) {
+      entries.push({ item: url, label: labelOf(url) });
+      continue;
+    }
+    const read = await readInPage(url, tab, 0);
+    if (read && read.ok) entries.push({ item: { name: read.name, data_b64: read.data_b64 }, label: read.name });
+    else if (read && read.reason === "not-torrent") skipped++;
+    else entries.push({ item: url, label: labelOf(url) });   // la seedbox ira chercher le fichier
+  }
+  if (!entries.length) {
+    const r = { ok: false, error: skipped ? "ces liens ne mènent pas à des fichiers .torrent" : "rien à envoyer" };
+    await feedback(r);
+    return { ...r, message: explain(r) };
+  }
+  const result = await deliver(entries);
+  return { ...result, skipped, message: explain(result) };
+}
+
+// --------------------------------------------------------------------------
 //  Messages de la fenêtre de l'extension et de la page d'options
 // --------------------------------------------------------------------------
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   const type = message && message.type;
-  if (type === "status") {
-    request("ping").then(sendResponse);
-    return true;                // réponse asynchrone
-  }
-  if (type === "show") {
-    request("show").then(sendResponse);
-    return true;
-  }
+  const reply = (promise) => { promise.then(sendResponse, (e) => sendResponse({ ok: false, error: String(e) })); return true; };
+  if (type === "status") return reply(request("ping"));
+  if (type === "show") return reply(request("show"));
+  if (type === "sendLinks") return reply(sendLinks(message.tabId, message.links || []));
+  if (type === "flush") return reply(flushOutbox().then((r) => ({ ...r, message: explain(r) })));
+  if (type === "clearOutbox") return reply(chrome.storage.local.set({ outbox: [] }).then(() => chrome.alarms.clear(ALARM)).then(updateBadge).then(() => ({ ok: true })));
+  if (type === "clearHistory") return reply(chrome.storage.local.set({ history: [] }).then(() => ({ ok: true })));
   if (type === "diagnose") {
-    (async () => {
+    return reply((async () => {
       const cfg = await getCfg();
-      const native = await viaNative({ action: "ping" });
-      const http = await viaHttp("/ping", {}, cfg);
-      sendResponse({ native, http });
-    })();
-    return true;
+      return { native: await viaNative({ action: "ping" }), http: await viaHttp("/ping", {}, cfg) };
+    })());
   }
   return false;
 });

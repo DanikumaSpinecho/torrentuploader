@@ -49,6 +49,11 @@ async function load() {
   $("token").value = cfg.token || "";
   $("port").value = cfg.port || DEFAULTS.port;
   $("test").addEventListener("click", diagnose);
+  $("retry").addEventListener("click", () => queueAction("flush"));
+  $("clear-outbox").addEventListener("click", () => queueAction("clearOutbox"));
+  $("clear-hist").addEventListener("click", () => queueAction("clearHistory"));
+  chrome.storage.onChanged.addListener(counts);
+  counts();
   $("save").addEventListener("click", save);
   diagnose();
 }
@@ -65,6 +70,22 @@ async function save() {
   message.textContent = "Enregistré.";
   message.className = "msg ok";
   diagnose();
+}
+
+async function counts() {
+  const { outbox = [], history = [] } = await chrome.storage.local.get(["outbox", "history"]);
+  $("outbox-count").textContent = outbox.length;
+  $("hist-count").textContent = history.length;
+  $("retry").disabled = $("clear-outbox").disabled = !outbox.length;
+  $("clear-hist").disabled = !history.length;
+}
+
+async function queueAction(type) {
+  const r = await chrome.runtime.sendMessage({ type }).catch(() => null);
+  const m = $("queue-msg");
+  m.textContent = (r && r.message) || (r && r.ok ? "Fait." : "Action impossible.");
+  m.className = "msg " + (r && r.ok ? "ok" : "warn");
+  counts();
 }
 
 load();

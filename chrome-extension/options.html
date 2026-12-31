@@ -56,6 +56,19 @@
     </div>
 
     <div class="card">
+      <h2>File d'attente et historique</h2>
+      <div class="hint">Quand l'application est injoignable, les envois attendent ici et repartent
+        automatiquement (après 1, 2, 5, 10, 30 puis 60 minutes).</div>
+      <div class="row" style="margin-top:10px">
+        <span class="grow">En attente : <strong id="outbox-count">0</strong> · Historique : <strong id="hist-count">0</strong></span>
+        <button id="retry">Réessayer</button>
+        <button id="clear-outbox">Vider la file</button>
+        <button id="clear-hist">Effacer l'historique</button>
+      </div>
+      <div class="msg" id="queue-msg"></div>
+    </div>
+
+    <div class="card">
       <h2>Connexion manuelle (avancé)</h2>
       <div class="hint">
         À n'utiliser que si la liaison automatique est impossible sur ce poste. L'application

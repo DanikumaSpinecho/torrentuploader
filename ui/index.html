@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Torrent Uploader</title>
+<link rel="stylesheet" href="style.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<svg class="defs" aria-hidden="true">
+  <defs>
+    <!-- réfraction « liquide » appliquée au fond des éléments de verre en relief -->
+    <filter id="refract" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency="0.012 0.018" numOctaves="1" seed="4" result="n"/>
+      <feGaussianBlur in="n" stdDeviation="3" result="s"/>
+      <feDisplacementMap in="SourceGraphic" in2="s" scale="22" xChannelSelector="R" yChannelSelector="G" result="d"/>
+      <feGaussianBlur in="d" stdDeviation="6"/>
+    </filter>
+  </defs>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M7 3h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M14 3v5h5"/><path d="M12 11v6m-3-3 3 3 3-3"/></symbol>
+  <symbol id="i-magnet" viewBox="0 0 24 24"><path d="M5 4h4v7a3 3 0 0 0 6 0V4h4v7a7 7 0 0 1-14 0V4Z"/><path d="M5 8h4m6 0h4"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3Z"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-paste" viewBox="0 0 24 24"><rect x="6" y="4" width="12" height="17" rx="2.5"/><path d="M9 4.5V3h6v1.5"/><path d="M9.5 11.5h5M9.5 15h5"/></symbol>
+  <symbol id="i-sweep" viewBox="0 0 24 24"><path d="M5 7h14M10 11v6m4-6v6"/><path d="M6.5 7 7.5 19a2 2 0 0 0 2 2h5a2 2 0 0 0 2-2L17.5 7"/><path d="M9.5 7V4.5h5V7"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.6-4.5L4 8"/><path d="M4 3.5V8h4.5"/><path d="M4 13a8 8 0 0 0 14.6 4.5L20 16"/><path d="M20 20.5V16h-4.5"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V6m-6 6 6-6 6 6"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.6-2-3.4-2.4 1a7.5 7.5 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.5A7.5 7.5 0 0 0 7 6.5l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 3l-2 1.6 2 3.4 2.4-1a7.5 7.5 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.5 7.5 0 0 0 2.6-1.5l2.4 1 2-3.4-2-1.6Z"/></symbol>
+  <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 3v5m6-5v5"/><path d="M6 8h12v3a6 6 0 0 1-12 0V8Z"/><path d="M12 17v4"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9L12 3.5Z"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.2h7a2 2 0 0 1 2 2v7.8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-10Z"/></symbol>
+  <symbol id="i-tag" viewBox="0 0 24 24"><path d="M3.5 12.2V4.5a1 1 0 0 1 1-1h7.7l8.3 8.3a1.5 1.5 0 0 1 0 2.1l-6.2 6.2a1.5 1.5 0 0 1-2.1 0l-8.7-7.9Z"/><circle cx="8" cy="8" r="1.4"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M15.5 8.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5"/></symbol>
+  <symbol id="i-min" viewBox="0 0 24 24"><path d="M6 12h12"/></symbol>
+  <symbol id="i-max" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.5"/></symbol>
+  <symbol id="i-drop" viewBox="0 0 48 48"><path d="M14 30H11a7 7 0 0 1-.8-14A11 11 0 0 1 31.4 13 8.5 8.5 0 1 1 37 30h-3"/><path d="M24 22v19m-7-7 7 7 7-7"/></symbol>
+  <symbol id="i-eye-watch" viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.2h7a2 2 0 0 1 2 2v7.8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-10Z"/><circle cx="12" cy="13.5" r="2.2"/></symbol>
+</svg>
+
+<div class="ambient" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+
+<header class="titlebar" data-tauri-drag-region>
+  <div class="brand" data-tauri-drag-region>
+    <img src="logo.png" alt="" width="22" height="22" data-tauri-drag-region>
+    <span data-tauri-drag-region>Torrent Uploader</span>
+  </div>
+  <button class="pill" id="link" title="Actualiser la connexion">
+    <i class="dot"></i><span class="host" id="link-host"></span><span class="state" id="link-text"></span>
+  </button>
+  <div class="grow" data-tauri-drag-region></div>
+  <button class="tb" id="btn-integration" title="Intégration Windows et navigateur"><svg><use href="#i-plug"/></svg></button>
+  <button class="tb" id="btn-settings" title="Réglages (Ctrl+,)"><svg><use href="#i-gear"/></svg></button>
+  <span class="sep"></span>
+  <button class="tb win" id="win-min" title="Réduire"><svg><use href="#i-min"/></svg></button>
+  <button class="tb win" id="win-max" title="Agrandir"><svg><use href="#i-max"/></svg></button>
+  <button class="tb win close" id="win-close" title="Fermer"><svg><use href="#i-x"/></svg></button>
+</header>
+
+<main class="layout">
+  <section class="panel glass queue">
+    <div class="panel-head">
+      <div class="title"><h2>File d'attente</h2><span class="count" id="count">0</span></div>
+      <div class="tools">
+        <button class="btn" id="btn-add" title="Ajouter des fichiers .torrent (Ctrl+O)"><svg><use href="#i-plus"/></svg><span>Ajouter</span></button>
+        <button class="btn" id="btn-paste" title="Coller des liens magnet (Ctrl+V)"><svg><use href="#i-paste"/></svg><span>Coller</span></button>
+        <button class="btn icon" id="btn-clear" title="Retirer les éléments ajoutés · Maj+clic : tout retirer"><svg><use href="#i-sweep"/></svg></button>
+      </div>
+    </div>
+    <div class="list" id="list"></div>
+    <div class="empty" id="empty">
+      <div class="drop-art"><svg><use href="#i-drop"/></svg></div>
+      <h3>Déposez vos fichiers .torrent ici</h3>
+      <p>ou collez un lien magnet avec <kbd>Ctrl</kbd> <kbd>V</kbd></p>
+      <button class="btn accent" id="btn-browse">Parcourir…</button>
+    </div>
+  </section>
+
+  <aside class="side">
+    <section class="panel glass dest">
+      <div class="panel-head">
+        <h2>Destination</h2>
+        <button class="btn icon" id="btn-refresh" title="Actualiser les dossiers et étiquettes (F5)"><svg><use href="#i-refresh"/></svg></button>
+      </div>
+      <div class="field">
+        <span class="lbl"><svg><use href="#i-folder"/></svg>Dossier</span>
+        <div class="combo" id="combo-dir"></div>
+      </div>
+      <div class="field">
+        <span class="lbl"><svg><use href="#i-tag"/></svg>Étiquette</span>
+        <div class="combo" id="combo-label"></div>
+      </div>
+      <label class="row">
+        <span>Démarrer immédiatement</span>
+        <span class="switch"><input type="checkbox" id="opt-start"><i></i></span>
+      </label>
+      <label class="row">
+        <span>Retirer de la liste après l'envoi</span>
+        <span class="switch"><input type="checkbox" id="opt-clear"><i></i></span>
+      </label>
+      <p class="hint" id="cache-time"></p>
+    </section>
+
+    <button class="send" id="btn-send" disabled>
+      <span class="fill" id="send-fill"></span>
+      <span class="send-label"><svg><use href="#i-up"/></svg><b id="send-text">Envoyer</b></span>
+      <kbd>Ctrl ↵</kbd>
+    </button>
+
+    <section class="panel glass watch">
+      <label class="row">
+        <span class="stack"><b><svg><use href="#i-eye-watch"/></svg>Dossier surveillé</b>
+          <button class="path" id="watch-path" title="Changer de dossier"></button></span>
+        <span class="switch"><input type="checkbox" id="watch-on"><i></i></span>
+      </label>
+      <label class="row sub" id="watch-auto-row" title="Les torrents reçus du navigateur, d'un double-clic ou du dossier surveillé partent aussitôt vers la seedbox, avec la destination ci-dessus.">
+        <span>Envoyer dès réception</span>
+        <span class="switch"><input type="checkbox" id="watch-auto"><i></i></span>
+      </label>
+    </section>
+  </aside>
+</main>
+
+<div class="drop-overlay" id="drop" aria-hidden="true">
+  <div class="drop-card glass"><svg><use href="#i-drop"/></svg><b>Relâchez pour ajouter</b><span>fichiers .torrent ou dossiers</span></div>
+</div>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<dialog class="sheet glass" id="dlg-settings">
+  <form method="dialog" id="form-settings" autocomplete="off">
+    <header><h2>Réglages</h2><button class="tb" value="cancel" formnovalidate title="Fermer"><svg><use href="#i-x"/></svg></button></header>
+    <p class="intro" id="settings-intro">Indiquez l'adresse de ruTorrent sur votre seedbox et vos identifiants.</p>
+    <label class="input"><span>Adresse de ruTorrent</span><input name="url" placeholder="https://serveur.exemple/rutorrent" spellcheck="false" required></label>
+    <div class="two">
+      <label class="input"><span>Utilisateur</span><input name="username" spellcheck="false"></label>
+      <label class="input"><span>Mot de passe</span><span class="with-btn"><input name="password" type="password"><button type="button" class="reveal" id="reveal" title="Afficher"><svg><use href="#i-eye"/></svg></button></span></label>
+    </div>
+    <div class="two">
+      <label class="row"><span>Vérifier le certificat SSL</span><span class="switch"><input type="checkbox" name="verify_ssl"><i></i></span></label>
+      <label class="row"><span>Actualiser au démarrage</span><span class="switch"><input type="checkbox" name="auto_refresh"><i></i></span></label>
+    </div>
+    <div class="two">
+      <label class="input"><span>Délai d'attente (secondes)</span><input name="timeout" type="number" min="10" max="600" step="5"></label>
+      <div class="input"><span>Apparence</span>
+        <div class="segmented" id="theme-seg">
+          <i class="lens"></i>
+          <label><input type="radio" name="theme" value="system"><span>Système</span></label>
+          <label><input type="radio" name="theme" value="light"><span>Clair</span></label>
+          <label><input type="radio" name="theme" value="dark"><span>Sombre</span></label>
+        </div>
+      </div>
+    </div>
+    <p class="result" id="settings-result"></p>
+    <footer>
+      <span class="ver" id="ver"></span>
+      <button type="button" class="btn" id="btn-test">Tester la connexion</button>
+      <button type="submit" class="btn accent" value="save" id="btn-save">Enregistrer</button>
+    </footer>
+  </form>
+</dialog>
+
+<dialog class="sheet glass" id="dlg-integration">
+  <form method="dialog">
+    <header><h2>Intégration</h2><button class="tb" value="cancel" title="Fermer"><svg><use href="#i-x"/></svg></button></header>
+    <p class="intro" id="int-summary"></p>
+    <div class="status-grid">
+      <div class="stat" id="st-torrent"><svg><use href="#i-file"/></svg><span>Fichiers .torrent</span><em></em></div>
+      <div class="stat" id="st-magnet"><svg><use href="#i-magnet"/></svg><span>Liens magnet</span><em></em></div>
+      <div class="stat" id="st-host"><svg><use href="#i-globe"/></svg><span>Extension de navigateur</span><em></em></div>
+    </div>
+    <p class="note warn" id="int-foreign" hidden></p>
+    <div class="actions">
+      <button type="button" class="btn accent" id="int-register">Activer</button>
+      <button type="button" class="btn" id="int-defaults">Applications par défaut…</button>
+      <button type="button" class="btn" id="int-shortcut">Raccourci sur le Bureau</button>
+      <button type="button" class="btn danger" id="int-unregister">Retirer</button>
+    </div>
+    <ul class="log" id="int-log"></ul>
+    <details class="manual">
+      <summary>Connexion manuelle de l'extension</summary>
+      <p>Si l'extension ne trouve pas l'application, saisissez ces valeurs dans ses options.</p>
+      <div class="kv"><span>Port</span><code id="int-port"></code></div>
+      <div class="kv"><span>Jeton</span><code id="int-token" class="secret">••••••••••••••••</code>
+        <button type="button" class="btn icon" id="int-copy" title="Copier le jeton"><svg><use href="#i-copy"/></svg></button></div>
+      <button type="button" class="linkish" id="int-data">Ouvrir le dossier de données</button>
+    </details>
+  </form>
+</dialog>
+</body>
+</html>

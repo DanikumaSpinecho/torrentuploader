@@ -8,12 +8,15 @@
 //   SCENARIO     "running" (application ouverte) ou "closed" (application fermée)
 //   DL_DIR       dossier de téléchargement de Chrome
 //   OUT          fichier JSON où écrire les résultats
+//   MANIFEST     manifeste de l'hôte de test ; MISSING : chemin absent (application injoignable)
+//   CHROME_KEY   clé de registre de l'hôte natif (sous HKCU)
 
+import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { launch, attachServiceWorker, evaluate, sleep } from './cdp.mjs';
 
-const { EXT_DIR, EXT_ID, TRK1, TRK2, SCENARIO, DL_DIR, OUT, SHOTS } = process.env;
+const { EXT_DIR, EXT_ID, TRK1, TRK2, SCENARIO, DL_DIR, OUT, SHOTS, MANIFEST, MISSING, CHROME_KEY } = process.env;
 const HEADLESS = !process.argv.includes('--headful');
 const MAGNET = 'magnet:?xt=urn:btih:C12FE1C06BBA254A9DC9F519B335AA7C1367A88A&dn=Essai%20E2E';
 const results = [];
@@ -168,12 +171,47 @@ try {
     check("page d'options : liaison automatique reconnue",
       /Liaison automatique active/.test(state.result.value), state.result.value);
 
+    // ---- 11. fenêtre de l'extension : liens repérés sur la page, envoi groupé ----
+    await navigate(`${TRK1}/page`);
+    const tab3 = await evaluate(browser, sw, `const [t] = await chrome.tabs.query({active: true}); return t && t.id;`);
+    const { targetId: popupTarget } = await browser.send('Target.createTarget', { url: `chrome-extension://${id}/popup.html` });
+    const { sessionId: popup } = await browser.send('Target.attachToTarget', { targetId: popupTarget, flatten: true });
+    await sleep(1500);
+    const inPopup = async (expression) => (await browser.send('Runtime.evaluate',
+      { expression, awaitPromise: true, returnByValue: true }, popup)).result.value;
+    const links = await inPopup(`(async () => (await chrome.scripting.executeScript({target: {tabId: ${tab3}, allFrames: true}, func: scanLinks}))
+      .flatMap((r) => r.result || []))()`);
+    check('page : liens magnet et .torrent repérés (et seulement eux)',
+      Array.isArray(links) && links.length === 2 && links.some((l) => l.kind === 'magnet' && l.name === 'Page Magnet'), links);
+    t0 = await swNow();
+    const sent = await inPopup(`chrome.runtime.sendMessage({type: 'sendLinks', tabId: ${tab3}, links: ${JSON.stringify((links || []).map((l) => l.href))}})`);
+    check('page : envoi groupé des liens repérés', sent && sent.ok && sent.accepted === 2, sent);
+
+    // ---- 12. application injoignable : mise en file, puis rattrapage --------
+    const reg = (value) => execFileSync('reg', ['add', `HKCU\\${CHROME_KEY}`, '/ve', '/d', value, '/f'], { stdio: 'ignore' });
+    reg(MISSING);
+    t0 = await swNow();
+    const ATTENTE = 'magnet:?xt=urn:btih:E12FE1C06BBA254A9DC9F519B335AA7C1367A88A&dn=Attente%20E2E';
+    await evaluate(browser, sw,
+      `chrome.contextMenus.onClicked.dispatch({menuItemId: 'tu-link', linkUrl: ${JSON.stringify(ATTENTE)}}); return 1;`);
+    r = await waitResult(t0);
+    const queued = await evaluate(browser, sw, `return (await chrome.storage.local.get('outbox')).outbox || [];`);
+    check('injoignable : envoi mis en file d\'attente', r && r.queued && queued.length === 1, { r, n: queued.length });
+    const alarm = await evaluate(browser, sw, `return await chrome.alarms.get('tu-outbox');`);
+    check('injoignable : nouvel essai programmé', !!alarm, alarm);
+    reg(MANIFEST);
+    const flushed = await inPopup(`chrome.runtime.sendMessage({type: 'flush'})`);
+    const after = await evaluate(browser, sw, `const s = await chrome.storage.local.get(['outbox', 'history']); return {n: (s.outbox || []).length, h: (s.history || [])[0]};`);
+    check('rattrapage : la file est livrée puis vidée', flushed && flushed.ok && after.n === 0, { flushed, after });
+    check('historique : dernier envoi marqué réussi', after.h && after.h.state === 'ok' && after.h.label === 'Attente E2E', after.h);
+    await browser.send('Target.closeTarget', { targetId: popupTarget });
+
     if (SHOTS) {
       t0 = await swNow();
       await evaluate(browser, sw,
         `chrome.contextMenus.onClicked.dispatch({menuItemId: 'tu-link', linkUrl: ${JSON.stringify(MAGNET)}}); return 1;`);
       await waitResult(t0);
-      await shoot(`chrome-extension://${id}/popup.html`, 340, join(SHOTS, 'extension-fenetre.png'));
+      await shoot(`chrome-extension://${id}/popup.html`, 360, join(SHOTS, 'extension-fenetre.png'));
       await shoot(`chrome-extension://${id}/options.html`, 720, join(SHOTS, 'extension-options.png'));
       check('captures de la notice', existsSync(join(SHOTS, 'extension-options.png')));
     }

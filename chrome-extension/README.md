@@ -9,7 +9,13 @@ seedbox:
 - **automatic capture**: as soon as a `.torrent` download finishes, its location is passed to the
   application — wherever the file was saved, with no second download;
 - **right-click** on a magnet or `.torrent` link → "Envoyer vers la seedbox (Torrent Uploader)". The
-  file is read from the page, so with your logged-in session on the site (private trackers).
+  file is read from the page, so with your logged-in session on the site (private trackers);
+- **links on the page**: the popup lists the magnet and `.torrent` links of the current page, to send
+  in one click;
+- **never lost**: when the application cannot be reached, sends are queued (`chrome.storage`) and
+  retried automatically after 1, 2, 5, 10, 30 then 60 minutes (`chrome.alarms`); the icon shows how
+  many are waiting. Each download is sent only once, even if the service worker restarts;
+- **history** of the recent sends in the popup.
 
 It needs no configuration: it reaches the application through **native messaging** and **starts it
 if it is closed**.
@@ -28,9 +34,9 @@ The folder must stay where it is: the browser reads it permanently.
 | File | Role |
 |---|---|
 | `manifest.json` | MV3 manifest; the `key` field pins the ID `ejbkdabahogcncpmabcgmenfmefokgjj` |
-| `sw.js` | service worker: capture, context menus, transports |
-| `popup.html/js` | icon popup: status and current settings |
-| `options.html/js` | options, diagnostics, manual connection |
+| `sw.js` | service worker: capture, context menus, page links, transports, queue |
+| `popup.html/js` | icon popup: status, links found on the page, queue, recent sends, settings |
+| `options.html/js` | options, diagnostics, queue and history, manual connection |
 | `ui.css`, `icons/` | look and feel (light or dark, following the system) |
 
 The matching private key (`extension-key.pem`) is **never** distributed or committed: it is only
@@ -43,8 +49,10 @@ needed to pack the extension under the same ID.
 | `nativeMessaging` | reach the application (and start it) with no token or port |
 | `downloads` | detect a finished `.torrent` download, delete it if requested |
 | `contextMenus` | the "Envoyer vers la seedbox" entry |
-| `scripting`, `activeTab` | read a `.torrent` from the clicked page, with the site's session |
-| `storage`, `notifications` | settings, visual feedback |
+| `scripting`, `activeTab` | read a `.torrent` from the clicked page with the site's session; list the page's links |
+| `storage`, `unlimitedStorage` | settings, history, queue of pending sends (a queued `.torrent` can weigh several MB) |
+| `alarms` | retry the queued sends, even after the service worker has stopped |
+| `notifications` | visual feedback |
 | `host_permissions` `127.0.0.1`, `localhost` | manual fallback connection to the local HTTP service |
 
 ## Protocol
@@ -53,7 +61,7 @@ needed to pack the extension under the same ID.
 
 | Message | Reply |
 |---|---|
-| `{"action": "ping"}` | `{"ok": true, "app": "Torrent Uploader", "version": "2.0.0", "running": true}` |
+| `{"action": "ping"}` | `{"ok": true, "app": "Torrent Uploader", "version": "3.0.0", "running": true}` |
 | `{"action": "show"}` | opens the application or brings it to the front |
 | `{"action": "add", "items": [...]}` | `{"ok": true, "accepted": 1, "errors": [], "launched": false}` |
 

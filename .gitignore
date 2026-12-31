@@ -31,7 +31,11 @@ Thumbs.db
 desktop.ini
 .DS_Store
 
-# Exécutable (tools/build_exe.py)
+# Compilation (cargo, Tauri) et distribution
+src-tauri/target/
+src-tauri/gen/
 build/
 dist/
-*.spec
+
+# Clé privée de l'extension (fixe son identifiant) : ne jamais publier
+*.pem

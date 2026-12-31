@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """Assemble le dossier de distribution, prêt à copier ou à partager.
 
-    python tools/build_dist.py [--extension <dossier>] [--out <dossier>] [--no-pdf]
+    python tools/build_dist.py [--exe <TorrentUploader.exe>] [--extension <dossier>] [--out <dossier>] [--no-pdf]
 
 Résultat (par défaut à côté du dossier du projet) :
 
     Torrent Uploader - Distribution/
-        Torrent Uploader/              l'application (sans tests ni outils)
+        TorrentUploader.exe            l'application (un seul fichier)
         Extension Chrome/              l'extension (sans sa clé privée)
         Notice d'utilisation.pdf
         Notice d'utilisation (HTML)/   la même notice, consultable dans un navigateur
@@ -20,6 +20,7 @@ Windows, et l'outil vérifie qu'aucun config.json, jeton ou journal ne s'y gliss
 from __future__ import annotations
 
 import argparse
+import re
 import shutil
 import subprocess
 import sys
@@ -27,14 +28,10 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT))
-
-from tuploader import __version__                     # noqa: E402
-
-APP_FILES = ["torrent_uploader.py", "Torrent Uploader.pyw", "Torrent Uploader.bat",
-             "native_host.py", "requirements.txt", "tuploader"]
+__version__ = re.search(r'^version = "([^"]+)"', (ROOT / "src-tauri" / "Cargo.toml").read_text(encoding="utf-8"),
+                        re.M).group(1)
 EXT_FILES = ["manifest.json", "sw.js", "popup.html", "popup.js", "options.html", "options.js",
-             "ui.css", "icons", "README.md"]
+             "ui.css", "icons", "README.md", "README.fr.md"]
 FORBIDDEN = {"config.json", "ipc_token.txt", "erreurs.log", "extension-key.pem"}
 
 LISEZMOI = """\
@@ -46,8 +43,8 @@ Envoie vos fichiers .torrent et vos liens magnet vers une seedbox ruTorrent.
 Démarrage rapide
 ----------------
 1. Copiez « TorrentUploader.exe » dans un dossier à lui (par exemple
-   Documents\\Torrent Uploader) et double-cliquez dessus : Python n'est pas nécessaire.
-   (Variante : le dossier « Torrent Uploader » contient la version Python.)
+   Documents\\Torrent Uploader) et double-cliquez dessus : rien d'autre à installer
+   (WebView2, déjà présent dans Windows 10 et 11, affiche l'interface).
 2. Renseignez votre seedbox.
 3. Bouton « Intégration » puis « Activer » : les .torrent et les liens magnet
    s'ouvriront alors d'un clic. Pour Chrome ou Edge : chargez ensuite le dossier
@@ -78,6 +75,7 @@ def main() -> int:
         default_ext = ROOT.parent / "torrent-uploader-chrome-extension"
     ap.add_argument("--extension", default=str(default_ext))
     ap.add_argument("--out", default=str(ROOT.parent / "Torrent Uploader - Distribution"))
+    ap.add_argument("--exe", default=str(ROOT / "src-tauri" / "target" / "release" / "TorrentUploader.exe"))
     ap.add_argument("--no-pdf", action="store_true")
     args = ap.parse_args()
 
@@ -86,10 +84,10 @@ def main() -> int:
         shutil.rmtree(out)
     out.mkdir(parents=True)
 
-    copy_tree(ROOT, out / "Torrent Uploader", APP_FILES)
-    exe = ROOT / "dist" / "TorrentUploader.exe"
-    if exe.is_file():                     # version autonome, sans Python
-        shutil.copy2(exe, out / "TorrentUploader.exe")
+    exe = Path(args.exe)
+    if not exe.is_file():
+        raise SystemExit("exécutable introuvable : %s (cargo build --release)" % exe)
+    shutil.copy2(exe, out / "TorrentUploader.exe")
     copy_tree(Path(args.extension), out / "Extension Chrome", EXT_FILES)
 
     notice_dir = out / "Notice d'utilisation (HTML)"

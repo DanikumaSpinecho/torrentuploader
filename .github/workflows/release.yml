@@ -1,8 +1,8 @@
-# Builds TorrentUploader.exe on GitHub, signs it through SignPath (when configured)
-# and publishes the release.
+# Builds TorrentUploader.exe (Rust + Tauri) on GitHub, signs it through SignPath
+# (when configured) and publishes the release.
 #
-#   - push a tag "vX.Y.Z"        -> build, test, sign, publish the release
-#   - "Run workflow" (manual)    -> build, test, sign; artifacts only, no release
+#   - push a tag "vX.Y.Z"        -> test, build, sign, publish the release
+#   - "Run workflow" (manual)    -> test, build, sign; artifacts only, no release
 #
 # Signing is enabled once the repository has:
 #   secret   SIGNPATH_API_TOKEN           (SignPath > My profile > API token, CI user)
@@ -25,24 +25,32 @@ jobs:
     runs-on: windows-latest
     env:
       PYTHONIOENCODING: utf-8
+      CARGO_TERM_COLOR: never
       SIGNPATH_PROJECT: torrentuploader
       SIGNPATH_POLICY: release-signing
       HAS_SIGNPATH: ${{ secrets.SIGNPATH_API_TOKEN != '' }}
     steps:
       - uses: actions/checkout@v4
 
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.14"
 
-      - name: Install build tools
-        run: python -m pip install --upgrade pip pyinstaller
-
       - name: Unit tests
-        run: python -m unittest discover -s tests -t .
+        run: cargo test --manifest-path src-tauri/Cargo.toml
 
       - name: Build TorrentUploader.exe
-        run: python tools/build_exe.py
+        shell: pwsh
+        run: |
+          cargo build --release --manifest-path src-tauri/Cargo.toml
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item src-tauri/target/release/TorrentUploader.exe dist/TorrentUploader.exe
 
       - name: Upload unsigned executable
         id: unsigned
@@ -78,12 +86,12 @@ jobs:
           }
 
       - name: Build distribution (manual PDF included)
-        run: python tools/build_dist.py --out "${{ runner.temp }}/dist-folder"
+        run: python tools/build_dist.py --exe dist/TorrentUploader.exe --out "${{ runner.temp }}/dist-folder"
 
       - name: Collect release files
         shell: pwsh
         run: |
-          $v = (python -c "import tuploader; print(tuploader.__version__)").Trim()
+          $v = (Select-String -Path src-tauri/Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
           "VERSION=$v" >> $env:GITHUB_ENV
           New-Item -ItemType Directory -Force out | Out-Null
           $d = "${{ runner.temp }}/dist-folder"

@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <title>Torrent Uploader</title>
   <link rel="stylesheet" href="ui.css">
-  <style>body { width: 340px; }</style>
+  <style>body { width: 360px; }</style>
 </head>
 <body>
   <header>
     <img src="icons/icon48.png" alt="">
-    <div>
+    <div class="grow">
       <h1>Torrent Uploader</h1>
       <div class="sub">Envoi vers la seedbox</div>
     </div>
@@ -17,8 +17,8 @@
   <main>
     <div class="card">
       <div class="status">
-        <div class="dot" id="dot"></div>
-        <div>
+        <div class="dot busy" id="dot"></div>
+        <div class="grow">
           <strong id="state">Vérification…</strong>
           <span id="detail"></span>
         </div>
@@ -27,6 +27,30 @@
         <button class="primary" id="open">Ouvrir Torrent Uploader</button>
       </div>
       <div class="msg" id="last"></div>
+    </div>
+
+    <div class="card outbox" id="outbox-card" hidden>
+      <h2>En attente <span class="count" id="outbox-count">0</span></h2>
+      <div class="hint">L'application était injoignable : ces envois repartiront automatiquement.</div>
+      <div class="row end" style="margin-top:8px">
+        <button class="link" id="outbox-clear">Abandonner</button>
+        <button id="outbox-retry">Réessayer maintenant</button>
+      </div>
+    </div>
+
+    <div class="card" id="page-card">
+      <h2>Sur cette page <span class="count" id="page-count">…</span></h2>
+      <div class="list" id="page-list"></div>
+      <div class="empty" id="page-empty" hidden></div>
+      <div class="row end" id="page-actions" hidden>
+        <button class="link" id="page-all">Tout décocher</button>
+        <button class="primary" id="page-send">Envoyer</button>
+      </div>
+    </div>
+
+    <div class="card" id="hist-card" hidden>
+      <h2>Récents</h2>
+      <div id="hist-list"></div>
     </div>
 
     <div class="card">
@@ -44,9 +68,9 @@
       </label>
     </div>
 
-    <div class="hint">
-      Clic droit sur un lien : « Envoyer vers la seedbox ».
-      <a href="#" id="options" style="float:right">Options</a>
+    <div class="hint row">
+      <span class="grow">Clic droit sur un lien : « Envoyer vers la seedbox ».</span>
+      <a href="#" id="options">Options</a>
     </div>
   </main>
   <script src="popup.js"></script>

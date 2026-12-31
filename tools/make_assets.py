@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Génère l'icône de l'application (PNG + ICO), sans aucune dépendance.
 
-    python tools/make_assets.py [dossier_de_sortie_supplémentaire_pour_PNG]
+    python tools/make_assets.py
 
 L'image est décrite par des formes mathématiques, rendue en suréchantillonnage
 (4 x 4 sous-pixels) pour des bords lisses, puis encodée à la main en PNG / ICO.
@@ -14,7 +14,10 @@ import sys
 import zlib
 from pathlib import Path
 
-ASSETS = Path(__file__).resolve().parent.parent / "tuploader" / "assets"
+ROOT = Path(__file__).resolve().parent.parent
+ICONS = ROOT / "src-tauri" / "icons"
+UI = ROOT / "ui"
+EXTENSION_ICONS = ROOT / "chrome-extension" / "icons"
 
 TOP = (59, 130, 246)        # bleu clair
 BOTTOM = (29, 78, 216)      # bleu soutenu
@@ -89,22 +92,15 @@ def ico(images: dict[int, bytes]) -> bytes:
 
 
 def main():
-    ASSETS.mkdir(parents=True, exist_ok=True)
-    pngs = {}
-    for size in (16, 24, 32, 48, 64, 128, 256):
-        pngs[size] = png(size, render(size))
-    (ASSETS / "icon.ico").write_bytes(ico(pngs))
-    (ASSETS / "icon.png").write_bytes(pngs[256])
-    (ASSETS / "icon-64.png").write_bytes(pngs[64])
-    (ASSETS / "icon-32.png").write_bytes(pngs[32])
-    print("icônes de l'application écrites dans", ASSETS)
-    for extra in sys.argv[1:]:                      # ex. le dossier de l'extension
-        folder = Path(extra)
-        folder.mkdir(parents=True, exist_ok=True)
-        for size in (16, 32, 48, 128):
-            (folder / ("icon%d.png" % size)).write_bytes(pngs[size])
-        print("icônes PNG 16/32/48/128 écrites dans", folder)
-
+    pngs = {size: png(size, render(size)) for size in (16, 24, 32, 48, 64, 128, 256)}
+    ICONS.mkdir(parents=True, exist_ok=True)
+    (ICONS / "icon.ico").write_bytes(ico(pngs))
+    (ICONS / "icon.png").write_bytes(pngs[256])
+    (UI / "logo.png").write_bytes(pngs[64])
+    EXTENSION_ICONS.mkdir(parents=True, exist_ok=True)
+    for size in (16, 32, 48, 128):
+        (EXTENSION_ICONS / ("icon%d.png" % size)).write_bytes(pngs[size])
+    print("icônes écrites : src-tauri/icons, ui/logo.png, chrome-extension/icons")
 
 if __name__ == "__main__":
     main()
