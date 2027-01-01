@@ -32,6 +32,8 @@ pub struct Config {
     pub cache_labels: Vec<String>,
     pub cache_dirs: Vec<String>,
     pub cache_time: String,
+    /// Recherche automatique des nouvelles versions sur GitHub.
+    pub update_check: bool,
 }
 
 impl Default for Config {
@@ -58,6 +60,7 @@ impl Default for Config {
             cache_labels: vec![],
             cache_dirs: vec![],
             cache_time: String::new(),
+            update_check: true,
         }
     }
 }
@@ -112,6 +115,7 @@ impl Config {
         l("cache_labels", &mut cfg.cache_labels);
         l("cache_dirs", &mut cfg.cache_dirs);
         s("cache_time", &mut cfg.cache_time);
+        b("update_check", &mut cfg.update_check);
         cfg
     }
 }
@@ -183,6 +187,10 @@ mod tests {
             "watch_interval": 5, "ipc_port": 40000, "theme": "dark", "cache_labels": ["a"],
             "cache_dirs": ["/b"], "cache_time": "01/01/2026 10:00"});
         let c = Config::from_value(&v2);
-        assert_eq!(serde_json::to_value(&c).unwrap(), v2);
+        let back = serde_json::to_value(&c).unwrap();
+        for (k, v) in v2.as_object().unwrap() {
+            assert_eq!(&back[k], v, "clé {k}");
+        }
+        assert!(c.update_check, "nouvelle clé : valeur par défaut");
     }
 }

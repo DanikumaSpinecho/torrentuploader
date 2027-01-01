@@ -105,6 +105,7 @@ button.link { height: auto; padding: 0; border: 0; background: none; box-shadow:
 .hist time { color: var(--text-3); font-size: 11px; flex: none; }
 .empty { color: var(--text-3); font-size: 12px; padding: 2px 0 6px; }
 .outbox { border-color: color-mix(in srgb, var(--warn) 40%, transparent); }
+.update { border-color: var(--stroke-2); }
 
 /* interrupteurs */
 label.switch { display: flex; align-items: flex-start; gap: 10px; padding: 6px 0; cursor: pointer; }

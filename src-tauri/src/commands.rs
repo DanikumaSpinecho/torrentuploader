@@ -8,12 +8,16 @@ use tauri_plugin_dialog::DialogExt;
 
 use crate::engine::{AddReport, Engine};
 use crate::rutorrent::Client;
+use crate::update::Updater;
 
 pub struct Ctx {
     pub engine: Arc<Engine>,
+    pub updater: Arc<Updater>,
     pub backdrop: &'static str,
     pub server_ok: bool,
     pub token: String,
+    /// Cette instance vient d'être installée par une mise à jour.
+    pub just_updated: bool,
 }
 
 type Res<T> = Result<T, String>;
@@ -34,6 +38,7 @@ pub fn app_info(ctx: State<Ctx>) -> Value {
         "token": ctx.token,
         "dataDir": crate::paths::data_dir().to_string_lossy(),
         "exe": crate::paths::exe_path().to_string_lossy(),
+        "justUpdated": ctx.just_updated,
     })
 }
 
@@ -148,13 +153,19 @@ pub struct Settings {
     timeout: u64,
     auto_refresh: bool,
     theme: String,
+    #[serde(default = "yes")]
+    update_check: bool,
+}
+
+fn yes() -> bool {
+    true
 }
 
 #[tauri::command]
 pub fn get_settings(ctx: State<Ctx>) -> Value {
     let c = ctx.engine.config();
     json!({"url": c.url, "username": c.username, "password": c.password, "verify_ssl": c.verify_ssl,
-           "timeout": c.timeout, "auto_refresh": c.auto_refresh, "theme": c.theme})
+           "timeout": c.timeout, "auto_refresh": c.auto_refresh, "theme": c.theme, "update_check": c.update_check})
 }
 
 #[tauri::command]
@@ -170,6 +181,7 @@ pub fn save_settings(app: tauri::AppHandle, ctx: State<Ctx>, s: Settings) -> Res
         c.timeout = s.timeout.clamp(10, 600);
         c.auto_refresh = s.auto_refresh;
         c.theme = s.theme.clone();
+        c.update_check = s.update_check;
     });
     apply_theme(&app, &s.theme);
     ctx.engine.refresh(true);
@@ -248,4 +260,37 @@ pub fn set_watch(ctx: State<Ctx>, enabled: bool, folder: String, auto_send: bool
 #[tauri::command]
 pub fn open_data_folder() {
     let _ = std::process::Command::new("explorer").arg(crate::paths::data_dir()).spawn();
+}
+
+// -- mises à jour ------------------------------------------------------------ //
+
+#[tauri::command]
+pub fn update_state(ctx: State<Ctx>) -> Value {
+    ctx.updater.snapshot()
+}
+
+#[tauri::command]
+pub fn update_check(ctx: State<Ctx>) {
+    ctx.updater.check(true);
+}
+
+#[tauri::command]
+pub fn update_install(ctx: State<Ctx>) -> Res<()> {
+    ctx.updater.install()
+}
+
+/// Page des publications sur GitHub, dans le navigateur par défaut.
+#[tauri::command]
+pub fn open_release_page(url: Option<String>) {
+    let fallback = format!("https://github.com/{}/releases/latest", crate::update::REPO);
+    let prefix = format!("https://github.com/{}/", crate::update::REPO);
+    let url = url.filter(|u| u.starts_with(&prefix) && !u.contains(['"', ' '])).unwrap_or(fallback);
+    #[cfg(windows)]
+    let _ = std::process::Command::new("rundll32").args(["url.dll,FileProtocolHandler", &url]).spawn();
+}
+
+#[tauri::command]
+pub fn open_extension_folder() {
+    crate::extension::sync();
+    let _ = std::process::Command::new("explorer").arg(crate::extension::dir()).spawn();
 }

@@ -23,7 +23,10 @@ pub const MAX_ITEMS: usize = 200;
 
 pub enum Incoming {
     Items(Vec<String>),
-    Show,
+    /// Afficher la fenêtre ; éventuellement un panneau précis (« extension »).
+    Show(Option<String>),
+    /// L'extension se signale : {version, managed}.
+    Extension(Value),
 }
 
 pub type Sink = Arc<dyn Fn(Incoming) + Send + Sync>;
@@ -288,9 +291,16 @@ fn handle(mut s: TcpStream, token: &str, sink: &Sink) -> std::io::Result<()> {
         return respond(&mut s, 403, o, Some(&json!({"ok": false, "error": "jeton invalide"})));
     }
     match req.path.as_str() {
-        "/ping" => respond(&mut s, 200, o, Some(&json!({"ok": true, "app": "Torrent Uploader", "version": env!("CARGO_PKG_VERSION")}))),
+        "/ping" => {
+            if let Some(ext) = payload.get("ext").filter(|e| e.is_object()) {
+                sink(Incoming::Extension(ext.clone()));
+            }
+            respond(&mut s, 200, o, Some(&json!({"ok": true, "app": "Torrent Uploader", "version": env!("CARGO_PKG_VERSION"),
+                                                  "extension": crate::extension::bundled_version()})))
+        }
         "/show" => {
-            sink(Incoming::Show);
+            let panel = payload.get("panel").and_then(Value::as_str).filter(|p| *p == "extension").map(str::to_string);
+            sink(Incoming::Show(panel));
             respond(&mut s, 200, o, Some(&json!({"ok": true})))
         }
         "/add" => {
@@ -340,10 +350,17 @@ pub fn post_local(route: &str, payload: &Value, port: u16, timeout: Duration) ->
 
 /// Interroge l'instance ouverte ; None si personne ne répond dans le délai.
 pub fn ask(route: &str, token: &str, port: u16, items: Option<&[Value]>, wait: Duration) -> Option<Value> {
-    let mut payload = json!({"token": token});
-    if let Some(items) = items {
-        payload["items"] = Value::Array(items.to_vec());
+    let extra = items.map(|i| json!({"items": i})).unwrap_or_else(|| json!({}));
+    ask_with(route, token, port, extra, wait)
+}
+
+/// Comme `ask`, avec des champs supplémentaires dans la requête.
+pub fn ask_with(route: &str, token: &str, port: u16, extra: Value, wait: Duration) -> Option<Value> {
+    let mut payload = extra;
+    if !payload.is_object() {
+        payload = json!({});
     }
+    payload["token"] = json!(token);
     let deadline = Instant::now() + wait;
     loop {
         match post_local(route, &payload, port, Duration::from_millis(600)) {

@@ -4,6 +4,37 @@ const DEFAULTS = { autoCapture: true, removeAfterImport: false, notify: true, to
 const TOGGLES = ["autoCapture", "removeAfterImport", "notify"];
 const $ = (id) => document.getElementById(id);
 
+/** a plus récente que b ? (« 3.0.10 » > « 3.0.9 ») */
+function newer(a, b) {
+  const p = (v) => String(v || "").split(".").map((x) => parseInt(x, 10) || 0);
+  const [x, y] = [p(a), p(b)];
+  for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
+  return false;
+}
+
+/** Conseil de mise à jour : { text, action: "reload" | "howto" | null, label, urgent }. */
+function advice(self, bundled) {
+  if (!self) return null;
+  if (self.disk && self.disk !== self.version) {
+    return { text: `La version ${self.disk} de l'extension est installée : rechargez-la pour l'utiliser.`,
+      action: "reload", label: "Recharger l'extension", urgent: true };
+  }
+  if (self.managed) {
+    return { text: `Version ${self.version}. L'extension se met à jour toute seule, en même temps que l'application.`, action: null };
+  }
+  if (bundled && newer(bundled, self.version)) {
+    return { text: `L'application fournit la version ${bundled}. Chargez l'extension depuis le dossier de l'application : elle se mettra ensuite à jour toute seule.`,
+      action: "howto", label: "Voir comment", urgent: true };
+  }
+  return { text: `Version ${self.version}, chargée depuis un dossier que l'application ne gère pas : elle ne se mettra pas à jour toute seule.`,
+    action: "howto", label: "Voir comment" };
+}
+
+async function adviceAction(kind) {
+  if (kind === "reload") await chrome.runtime.sendMessage({ type: "reloadSelf" }).catch(() => null);
+  else await chrome.runtime.sendMessage({ type: "show", panel: "extension" }).catch(() => null);
+}
+
 function show(level, state, detail) {
   $("dot").className = "dot " + level;
   $("state").textContent = state;
@@ -18,7 +49,14 @@ async function diagnose() {
   } catch (_) {
     return show("err", "Extension en erreur", "Rechargez l'extension depuis chrome://extensions.");
   }
-  const { native, http } = report || {};
+  const { native, http, self } = report || {};
+  const a = advice(self, (native && native.extension) || (http && http.extension));
+  if (a) {
+    $("upd-text").textContent = a.text;
+    $("upd-row").hidden = !a.action;
+    $("upd-action").textContent = a.label || "";
+    $("upd-action").dataset.kind = a.action || "";
+  }
   if (native && native.ok) {
     return show("ok", "Liaison automatique active",
       native.running
@@ -49,6 +87,7 @@ async function load() {
   $("token").value = cfg.token || "";
   $("port").value = cfg.port || DEFAULTS.port;
   $("test").addEventListener("click", diagnose);
+  $("upd-action").addEventListener("click", () => adviceAction($("upd-action").dataset.kind));
   $("retry").addEventListener("click", () => queueAction("flush"));
   $("clear-outbox").addEventListener("click", () => queueAction("clearOutbox"));
   $("clear-hist").addEventListener("click", () => queueAction("clearHistory"));

@@ -32,7 +32,7 @@ Torrents can come in three ways:
 7. [Watched folder and automatic sending](#7-watched-folder-and-automatic-sending)
 8. [Settings](#8-settings)
 9. [Data and security](#9-data-and-security)
-10. [Upgrading from version 2](#10-upgrading-from-version-2)
+10. [Updates](#10-updates)
 11. [Uninstalling](#11-uninstalling)
 12. [Troubleshooting](#12-troubleshooting)
 13. [How it works](#13-how-it-works)
@@ -192,9 +192,13 @@ It needs **no configuration**: it finds the application on its own and **starts 
 **Installing in Chrome**
 
 1. In the application: **Intégration → Activer**. This is required: it declares the relay to Chrome.
-2. Unzip the extension to a folder where it will stay, then open `chrome://extensions`.
+2. Still in **Intégration**, the **Extension du navigateur** section shows the folder where the
+   application keeps the extension up to date (`%APPDATA%\TorrentUploader\extension`): copy its path
+   with the button. Then open `chrome://extensions`.
 3. Top right, turn on **Developer mode**.
-4. Click **Load unpacked** and choose the extension folder (the one containing `manifest.json`).
+4. Click **Load unpacked** and choose that folder. Loaded from there, the extension **updates itself**
+   along with the application (see §10). The `TorrentUploader-Extension-*.zip` file of the releases
+   still works, but without that automatic update.
 5. Click the extensions icon (puzzle piece), then the pin next to "Torrent Uploader".
 6. Click that icon: a **green dot** confirms everything is ready.
 
@@ -240,6 +244,7 @@ In the bottom bar, right of the sending options:
 | Actualiser au démarrage | Read the labels and folders at start-up (otherwise use the refresh button). |
 | Délai d'attente | Maximum time to wait for the seedbox (60 s by default). |
 | Apparence | Système (follows Windows), Clair or Sombre. |
+| Mises à jour automatiques | Check GitHub at start-up then every 12 hours; "Rechercher" checks right away (see §10). |
 
 ## 9. Data and security
 
@@ -266,15 +271,38 @@ open and receive items. This service is unreachable from the network, rejects an
 its key (compared in constant time), only accepts a local `Host` header, and a web page can neither
 drive it nor read its answers. The extension relay can only be used by the declared extension.
 
-## 10. Upgrading from version 2
+## 10. Updates
+
+**Application.** When a new version is published on GitHub, a **"Version … disponible"** pill appears
+in the title bar (checked at start-up then every 12 hours, or **Réglages → Rechercher**). Click it to
+read what is new, then **Mettre à jour et redémarrer**:
+
+1. the executable is downloaded from the project's releases page;
+2. its SHA-256 fingerprint is compared with the one GitHub announces: on any mismatch it is rejected;
+3. the application checks that it starts, puts it in its own place (same location: the Windows
+   integration and the extension stay valid) and restarts. The queue and the settings are kept.
+
+If a send is in progress, the update waits for it to finish. If the program folder is write-protected
+(for example `C:\Program Files`), install the new version by hand from the GitHub page (link in the
+update window).
+
+**Extension.** The application carries the extension of its own version and copies it to
+`%APPDATA%\TorrentUploader\extension`. Loaded from that folder (§6), the extension notices the change
+after an update and reloads itself while its popup is closed (otherwise a **Recharger l'extension**
+button shows there). Loaded from another folder, it reports that a newer version comes with the
+application and offers to switch to the right folder.
+
+![Update window](docs/images/mise-a-jour.png)
+
+**Upgrading from version 2**
 
 - **Your settings are kept as they are**: version 3 reads the same `%APPDATA%\TorrentUploader`
   folder and the same `config.json`.
 - **Windows integration**: version 2 registered the Python script. Open **Intégration**: the window
   reports "another copy is registered"; click **Activer** to switch to `TorrentUploader.exe`. If the
   old copy has been deleted, the switch happens on its own at start-up.
-- **Extension**: replace the extension folder's content with version 3 and click the reload arrow in
-  `chrome://extensions` (or remove it and load it again). Its identifier does not change.
+- **Extension**: in `chrome://extensions`, remove the old one, then load the folder shown in
+  **Intégration → Extension du navigateur** (§6). Its identifier does not change: no setting is lost.
 - Python, `Torrent Uploader.pyw` and `Torrent Uploader.bat` are no longer needed.
 
 ## 11. Uninstalling
@@ -335,10 +363,11 @@ drive it nor read its answers. The extension relay can only be used by the decla
 | `src-tauri/src/service.rs` | local service: single instance, receiving items, token |
 | `src-tauri/src/nativehost.rs` | browser → application relay (starts the app if needed) |
 | `src-tauri/src/integration.rs` | Windows associations, native host, shortcut |
+| `src-tauri/src/update.rs`, `extension.rs` | updates from GitHub; bundled extension and its folder |
 | `src-tauri/src/commands.rs`, `config.rs`, `paths.rs` | interface commands, settings, data locations |
 | `ui/` | the interface (HTML, CSS, JavaScript, no framework) |
 | `chrome-extension/` | the Chrome / Edge extension (Manifest V3) |
-| `tests/e2e/` | end-to-end test in a real Chrome (extension → host → application) |
+| `tests/e2e/` | end-to-end tests: real Chrome (extension → host → application); updates (fake local release, Edge for the extension) |
 | `tools/` | icons, screenshots, PDF manual, distribution build |
 
 Requirements: [Rust](https://rustup.rs/) (stable, MSVC toolchain with the Visual Studio C++ build
@@ -350,6 +379,7 @@ cargo test                     # unit tests (sandboxed)
 cargo build --release          # target/release/TorrentUploader.exe
 cd ..
 python tests/e2e/run_e2e.py --exe src-tauri/target/release/TorrentUploader.exe
+node tests/e2e/update.mjs src-tauri/target/release/TorrentUploader.exe
 node tools/make_screenshots.mjs
 python tools/build_dist.py
 ```

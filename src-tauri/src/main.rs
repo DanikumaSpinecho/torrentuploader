@@ -5,19 +5,22 @@
 //!   ses arguments à la fenêtre ouverte) ;
 //! * lancé par le navigateur (origine `chrome-extension://` en argument) : hôte de
 //!   messagerie native, sans fenêtre ;
-//! * `--register`, `--unregister`, `--status`, `--version` : ligne de commande.
+//! * `--register`, `--unregister`, `--status`, `--version` : ligne de commande ;
+//! * `--after-update=<pid>` : relancé par une mise à jour (voir `update.rs`).
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod commands;
 mod config;
 mod engine;
+mod extension;
 mod integration;
 mod nativehost;
 mod paths;
 mod rutorrent;
 mod service;
 mod torrent;
+mod update;
 mod xmlrpc;
 
 use serde_json::{json, Value};
@@ -27,6 +30,7 @@ use tauri::{Emitter, Manager};
 
 use engine::Engine;
 use service::{Incoming, Sink};
+use update::Updater;
 
 /// Sépare les options des cibles et recolle les liens magnet découpés par le shell
 /// (Windows ne protège pas les URI : « magnet:?...&dn=Mon Film » arrive en morceaux).
@@ -113,6 +117,7 @@ struct Pending {
     items: Vec<String>,
     show: bool,
     engine: Option<Arc<Engine>>,
+    updater: Option<Arc<Updater>>,
 }
 
 fn show_main(app: &tauri::AppHandle) {
@@ -172,17 +177,37 @@ fn main() {
                     drop(p);
                     e.receive_external(v);
                 }
-                (Some(_), Incoming::Show) => {
+                (Some(_), Incoming::Show(panel)) => {
                     if let Some(app) = app_cell.lock().unwrap().as_ref() {
                         show_main(app);
+                        if let Some(panel) = panel {
+                            let _ = app.emit("panel", panel);
+                        }
+                    }
+                }
+                (_, Incoming::Extension(v)) => {
+                    if let Some(u) = &p.updater {
+                        u.extension_seen(&v);
                     }
                 }
                 (None, Incoming::Items(v)) => p.items.extend(v),
-                (None, Incoming::Show) => p.show = true,
+                (None, Incoming::Show(_)) => p.show = true,
             }
         })
     };
-    let server = service::start(cfg.ipc_port, token.clone(), sink);
+    // relancé par une mise à jour : l'ancienne instance doit d'abord libérer le verrou
+    let after_update = flags.iter().find_map(|f| f.strip_prefix("--after-update=").and_then(|p| p.parse::<u32>().ok()));
+    if let Some(pid) = after_update {
+        update::wait_for_exit(pid, Duration::from_secs(20));
+    }
+    let mut server = service::start(cfg.ipc_port, token.clone(), sink.clone());
+    for _ in 0..(if after_update.is_some() { 20 } else { 0 }) {
+        if server.is_some() {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(250));
+        server = service::start(cfg.ipc_port, token.clone(), sink.clone());
+    }
     if server.is_none() {
         let items: Vec<Value> = targets.iter().map(|t| json!(t)).collect();
         let route = if items.is_empty() { "/show" } else { "/add" };
@@ -195,6 +220,10 @@ fn main() {
     }
     #[cfg(windows)]
     let updated = integration::ensure_current();
+    std::thread::spawn(|| {
+        update::cleanup();   // restes d'une mise à jour
+        extension::sync();   // extension livrée avec cette version
+    });
 
     let server_ok = server.is_some();
     tauri::Builder::default()
@@ -204,10 +233,10 @@ fn main() {
             *app_cell.lock().unwrap() = Some(handle.clone());
             let emit_handle = handle.clone();
             let show_handle = handle.clone();
-            let engine = Engine::new(
-                Arc::new(move |name, payload| { let _ = emit_handle.emit(name, payload); }),
-                Arc::new(move || show_main(&show_handle)),
-            );
+            let emit: engine::Emit = Arc::new(move |name, payload| { let _ = emit_handle.emit(name, payload); });
+            let engine = Engine::new(emit.clone(), Arc::new(move || show_main(&show_handle)));
+            let quit_handle = handle.clone();
+            let updater = Updater::new(engine.clone(), emit, Arc::new(move || quit_handle.exit(0)));
             let window = app.get_webview_window("main").expect("fenêtre principale");
             let backdrop = apply_backdrop(&window);
             // filet de sécurité : la fenêtre s'affiche même si l'interface ne signale pas qu'elle est prête
@@ -219,10 +248,14 @@ fn main() {
                 }
             });
             commands::apply_theme(&handle, &engine.config().theme);
-            app.manage(commands::Ctx { engine: engine.clone(), backdrop, server_ok, token: token.clone() });
+            app.manage(commands::Ctx {
+                engine: engine.clone(), updater: updater.clone(), backdrop, server_ok, token: token.clone(),
+                just_updated: after_update.is_some(),
+            });
             {
                 let mut p = pending.lock().unwrap();
                 p.engine = Some(engine.clone());
+                p.updater = Some(updater.clone());
                 let mut initial = targets.clone();
                 initial.append(&mut p.items);
                 if !initial.is_empty() {
@@ -230,6 +263,7 @@ fn main() {
                 }
             }
             engine.restart_watcher();
+            updater.start_schedule();
             #[cfg(windows)]
             if !updated.is_empty() {
                 paths::log_error(&format!("intégration Windows remise à niveau : {}", updated.join(" | ")));
@@ -243,6 +277,8 @@ fn main() {
             commands::send_all, commands::refresh, commands::get_settings, commands::save_settings, commands::test_connection,
             commands::integration_status, commands::integration_register, commands::integration_unregister,
             commands::create_shortcut, commands::open_default_apps, commands::set_watch, commands::open_data_folder,
+            commands::update_state, commands::update_check, commands::update_install,
+            commands::open_release_page, commands::open_extension_folder,
         ])
         .run(tauri::generate_context!())
         .expect("démarrage de l'interface");

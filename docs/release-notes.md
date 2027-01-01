@@ -1,6 +1,16 @@
 Send `.torrent` files and magnet links to a ruTorrent / rTorrent seedbox. *Version française ci-dessous.*
 
-**New in 3.0.1 — a calmer interface.**
+**New in 3.0.2 — updates straight from GitHub.**
+
+- The application checks GitHub for new versions (at start-up, every 12 hours, or on demand). One
+  click downloads the new executable, verifies its SHA-256 fingerprint, swaps it in place and
+  restarts — queue and settings kept.
+- The extension now comes with the application, which keeps it in
+  `%APPDATA%\TorrentUploader\extension`. Loaded from there, it reloads itself after each update.
+  The **Intégration** window shows that folder and whether your extension updates automatically.
+- Releases include a `SHA256SUMS.txt` file.
+
+**From 3.0.1 — a calmer interface.**
 
 - The destination (save folder and label) is back at the bottom of the window, across its full
   width: long paths are readable again. In the list, a long path is shortened from the left so the
@@ -35,7 +45,18 @@ the Windows integration to the new executable, then reload the extension (same i
 
 ---
 
-**Nouveautés de la 3.0.1 — une interface plus sobre.**
+**Nouveautés de la 3.0.2 — mises à jour depuis GitHub.**
+
+- L'application recherche les nouvelles versions sur GitHub (au démarrage, toutes les 12 heures ou à
+  la demande). Un clic télécharge le nouvel exécutable, vérifie son empreinte SHA-256, le met en
+  place et redémarre : file d'attente et réglages conservés.
+- L'extension est désormais fournie par l'application, qui la tient dans
+  `%APPDATA%\TorrentUploader\extension`. Chargée depuis ce dossier, elle se recharge d'elle-même
+  après chaque mise à jour. La fenêtre **Intégration** indique ce dossier et si votre extension se
+  met à jour toute seule.
+- Les publications comprennent un fichier `SHA256SUMS.txt`.
+
+**Depuis la 3.0.1 — une interface plus sobre.**
 
 - La destination (dossier d'enregistrement et étiquette) revient en bas de la fenêtre, sur toute sa
   largeur : les chemins longs sont de nouveau lisibles. Dans la liste, un chemin trop long se

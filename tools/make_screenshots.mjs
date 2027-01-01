@@ -16,6 +16,7 @@ const SHOTS = [
   ['principale-clair.png', '?theme=light'],
   ['parametres.png', '?theme=dark&dialog=btn-settings'],
   ['integration.png', '?theme=light&empty=1&dialog=btn-integration'],
+  ['mise-a-jour.png', '?theme=dark&empty=1&update=1&dialog=upd-pill'],
 ];
 
 mkdirSync(OUT, { recursive: true });

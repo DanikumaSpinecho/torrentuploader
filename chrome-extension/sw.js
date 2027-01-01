@@ -15,6 +15,10 @@
 // Fiabilité : si l'application est injoignable, l'envoi est mis en file d'attente
 // (stockage local) et retenté automatiquement — 1, 2, 5, 10, 30 puis 60 minutes.
 //
+// Mise à jour : l'application recopie l'extension de sa version dans son dossier de
+// données. Chargée depuis ce dossier, l'extension voit ses fichiers changer sur le
+// disque et se recharge d'elle-même (jamais pendant que sa fenêtre est ouverte).
+//
 // Rappel MV3 : ce worker n'est pas persistant. Les écouteurs sont enregistrés au
 // premier niveau du module, et tout l'état vit dans chrome.storage.
 
@@ -31,6 +35,8 @@ const OUTBOX_MAX = 100;
 const HISTORY_MAX = 30;
 const RETRY_MINUTES = [1, 2, 5, 10, 30, 60];
 const ALARM = "tu-outbox";
+const SELF_ALARM = "tu-selfcheck";
+const MARKER = "geree-par-application.json";   // présent dans le dossier tenu par l'application
 
 async function getCfg() {
   return { ...DEFAULTS, ...(await chrome.storage.local.get(DEFAULTS)) };
@@ -68,14 +74,65 @@ async function viaHttp(route, payload, cfg) {
 }
 
 /** Envoie une demande à l'application : "ping", "show" ou "add" (avec items). */
-async function request(action, items) {
+async function request(action, items, extra) {
   const cfg = await getCfg();
-  const native = await viaNative(items ? { action, items } : { action });
+  const body = { ...(extra || {}), ...(items ? { items } : {}) };
+  const native = await viaNative({ action, ...body });
   if (!native.unavailable) return native;
-  const http = await viaHttp("/" + action, items ? { items } : {}, cfg);
+  const http = await viaHttp("/" + action, body, cfg);
   if (http) return { ...http, nativeError: native.error };
   return native;
 }
+
+// --------------------------------------------------------------------------
+//  Mise à jour de l'extension
+// --------------------------------------------------------------------------
+
+async function readOwn(file) {
+  try {
+    const r = await fetch(chrome.runtime.getURL(file), { cache: "no-store" });
+    return r.ok ? r : null;
+  } catch (_) {
+    return null;                // fichier absent du dossier de l'extension
+  }
+}
+
+/** Version en mémoire, version sur le disque, et dossier tenu par l'application ? */
+async function selfInfo() {
+  const version = chrome.runtime.getManifest().version;
+  const r = await readOwn("manifest.json");
+  const disk = r ? ((await r.json().catch(() => ({}))).version || version) : version;
+  return { version, disk, managed: !!(await readOwn(MARKER)) };
+}
+
+/** Ping enrichi : l'application apprend quelle extension lui parle. */
+async function ping() {
+  const me = await selfInfo();
+  const r = await request("ping", null, { ext: { version: me.version, managed: me.managed } });
+  return { ...r, self: me };
+}
+
+/** Se recharge si les fichiers ont changé sur le disque. `force` : demandé par l'utilisateur. */
+async function selfUpdate(force) {
+  const me = await selfInfo();
+  if (me.disk === me.version) return false;
+  if (!force) {
+    try {
+      // jamais sous les yeux de l'utilisateur : la fenêtre ou les options se fermeraient
+      const open = await chrome.runtime.getContexts({ contextTypes: ["POPUP", "TAB"] });
+      if (open.length) return false;
+    } catch (_) { /* API absente : on continue */ }
+    const { selfReload } = await chrome.storage.local.get("selfReload");
+    if (selfReload && selfReload.to === me.disk && Date.now() - selfReload.at < 10 * 60 * 1000) return false; // pas de boucle
+  }
+  await chrome.storage.local.set({ selfReload: { from: me.version, to: me.disk, at: Date.now() } });
+  chrome.runtime.reload();
+  return true;
+}
+
+chrome.alarms.onAlarm.addListener((alarm) => {
+  if (alarm.name === SELF_ALARM) selfUpdate(false);
+});
 
 /** L'application n'a pas pu être jointe : l'envoi doit être retenté plus tard. */
 function isTransient(r) {
@@ -259,7 +316,11 @@ async function doFlush() {
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === ALARM) flushOutbox();
 });
-chrome.runtime.onStartup.addListener(() => { updateBadge(); flushOutbox(); });
+chrome.runtime.onStartup.addListener(() => {
+  updateBadge();
+  chrome.alarms.create(SELF_ALARM, { periodInMinutes: 30 });
+  selfUpdate(false).then((reloading) => reloading || flushOutbox());
+});
 
 // --------------------------------------------------------------------------
 //  1. Capture des téléchargements
@@ -297,8 +358,22 @@ chrome.downloads.onChanged.addListener(async (delta) => {
 //  2. Menu contextuel
 // --------------------------------------------------------------------------
 
-chrome.runtime.onInstalled.addListener(() => {
+chrome.runtime.onInstalled.addListener(async (details) => {
   updateBadge();
+  chrome.alarms.create(SELF_ALARM, { periodInMinutes: 30 });
+  const version = chrome.runtime.getManifest().version;
+  if (details.reason === "update" && details.previousVersion && details.previousVersion !== version) {
+    const cfg = await getCfg();
+    if (cfg.notify) {
+      try {
+        chrome.notifications.create("", {
+          type: "basic", iconUrl: chrome.runtime.getURL("icons/icon128.png"), title: "Torrent Uploader",
+          message: `Extension mise à jour : version ${version}.`,
+        }, () => void chrome.runtime.lastError);
+      } catch (_) { /* notifications indisponibles */ }
+    }
+    flushOutbox().catch(() => {});
+  }
   chrome.contextMenus.removeAll(() => {
     // « magnet:* » n'est pas un motif de correspondance valide : l'entrée est
     // proposée sur tous les liens, et le tri se fait au clic.
@@ -426,8 +501,9 @@ async function sendLinks(tabId, links) {
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   const type = message && message.type;
   const reply = (promise) => { promise.then(sendResponse, (e) => sendResponse({ ok: false, error: String(e) })); return true; };
-  if (type === "status") return reply(request("ping"));
-  if (type === "show") return reply(request("show"));
+  if (type === "status") return reply(ping());
+  if (type === "show") return reply(request("show", null, message.panel ? { panel: message.panel } : null));
+  if (type === "reloadSelf") return reply(selfUpdate(true).then((r) => ({ ok: true, reloading: r })));
   if (type === "sendLinks") return reply(sendLinks(message.tabId, message.links || []));
   if (type === "flush") return reply(flushOutbox().then((r) => ({ ...r, message: explain(r) })));
   if (type === "clearOutbox") return reply(chrome.storage.local.set({ outbox: [] }).then(() => chrome.alarms.clear(ALARM)).then(updateBadge).then(() => ({ ok: true })));
@@ -435,7 +511,9 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (type === "diagnose") {
     return reply((async () => {
       const cfg = await getCfg();
-      return { native: await viaNative({ action: "ping" }), http: await viaHttp("/ping", {}, cfg) };
+      const me = await selfInfo();
+      const ext = { version: me.version, managed: me.managed };
+      return { self: me, native: await viaNative({ action: "ping", ext }), http: await viaHttp("/ping", { ext }, cfg) };
     })());
   }
   return false;

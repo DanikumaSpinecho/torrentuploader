@@ -2,7 +2,7 @@
 //!
 //! Le navigateur lance l'exécutable avec l'origine de l'extension en argument et
 //! dialogue sur stdin/stdout (longueur sur 4 octets, puis JSON). Messages :
-//!   {"action":"ping"} · {"action":"show"} · {"action":"add","items":[...]}
+//!   {"action":"ping","ext":{version,managed}} · {"action":"show","panel"?} · {"action":"add","items":[...]}
 //! Si l'application est fermée, elle est lancée, puis le message lui est transmis.
 
 use serde_json::{json, Value};
@@ -11,7 +11,7 @@ use std::time::Duration;
 
 use crate::config;
 use crate::paths::{exe_path, log_error};
-use crate::service::{ask, get_token};
+use crate::service::{ask_with, get_token};
 
 const MAX_MESSAGE: usize = 64 * 1024 * 1024;
 const LAUNCH_WAIT: Duration = Duration::from_secs(20);
@@ -71,13 +71,14 @@ pub fn handle(msg: &Value) -> Value {
         let mut v = v;
         v["app"] = json!("Torrent Uploader");
         v["version"] = json!(env!("CARGO_PKG_VERSION"));
+        v["extension"] = json!(crate::extension::bundled_version()); // version livrée avec l'application
         v
     };
     let cfg = config::load();
     let (token, port) = (get_token(), cfg.ipc_port);
     let action = msg.get("action").and_then(Value::as_str).unwrap_or("");
     match action {
-        "ping" => match ask("/ping", &token, port, None, Duration::ZERO) {
+        "ping" => match ask_with("/ping", &token, port, json!({"ext": msg.get("ext").cloned().unwrap_or(Value::Null)}), Duration::ZERO) {
             None => base(json!({"ok": true, "running": false})),
             Some(a) if a["status"] == 200 && a["ok"] == true => base(json!({"ok": true, "running": true})),
             Some(a) => base(json!({"ok": false, "running": false,
@@ -89,14 +90,18 @@ pub fn handle(msg: &Value) -> Value {
                 return base(json!({"ok": false, "error": "aucun élément"}));
             }
             let route = if action == "add" { "/add" } else { "/show" };
+            let extra = match &items {
+                Some(i) if action == "add" => json!({"items": i}),
+                _ => json!({"panel": msg.get("panel").cloned().unwrap_or(Value::Null)}),
+            };
             let mut launched = false;
-            let mut answer = ask(route, &token, port, items.as_deref(), Duration::ZERO);
+            let mut answer = ask_with(route, &token, port, extra.clone(), Duration::ZERO);
             if answer.is_none() {
                 launched = launch_app();
                 if !launched {
                     return base(json!({"ok": false, "launched": false, "error": "impossible de lancer l'application"}));
                 }
-                answer = ask(route, &token, port, items.as_deref(), LAUNCH_WAIT);
+                answer = ask_with(route, &token, port, extra, LAUNCH_WAIT);
             }
             let Some(a) = answer else {
                 return base(json!({"ok": false, "launched": launched, "error": "l'application ne répond pas"}));

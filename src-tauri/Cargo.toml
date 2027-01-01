@@ -1,6 +1,6 @@
 [package]
 name = "torrent-uploader"
-version = "3.0.1"
+version = "3.0.2"
 description = "Envoi de torrents et de liens magnet vers une seedbox ruTorrent"
 license = "GPL-3.0-or-later"
 edition = "2021"
@@ -22,6 +22,7 @@ reqwest = { version = "0.13", default-features = false, features = ["native-tls"
 tokio = { version = "1", features = ["sync", "time", "rt", "macros"] }
 quick-xml = "0.41"
 sha1 = "0.10"
+sha2 = "0.10"
 md-5 = "0.10"
 base64 = "0.22"
 data-encoding = "2"

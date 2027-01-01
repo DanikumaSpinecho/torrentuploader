@@ -99,6 +99,9 @@ jobs:
           Compress-Archive -Path chrome-extension/* -DestinationPath "out/TorrentUploader-Extension-$v.zip"
           Copy-Item "$d/Notice d'utilisation.pdf" "out/Notice-Torrent-Uploader-$v.pdf"
           Copy-Item "$d/Torrent Uploader $v.zip" "out/TorrentUploader-$v-complet.zip"
+          # empreintes vérifiées par la mise à jour intégrée de l'application
+          Get-ChildItem out -File | ForEach-Object { "{0}  {1}" -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name } |
+            Set-Content -Encoding ascii out/SHA256SUMS.txt
           Get-ChildItem out | Format-Table Name, Length
 
       - uses: actions/upload-artifact@v4

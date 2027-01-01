@@ -1,7 +1,7 @@
 // Client CDP minimal par tube (--remote-debugging-pipe), sans dépendance.
 // Sert aux tests de bout en bout de l'extension dans un vrai Chrome (profil temporaire).
 import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -20,8 +20,12 @@ export function findChrome() {
   return found;
 }
 
-export async function launch({ headless = true, extraArgs = [] } = {}) {
+export async function launch({ headless = true, extraArgs = [], prefs = null, exe = null } = {}) {
   const profile = mkdtempSync(join(tmpdir(), 'tu-e2e-'));
+  if (prefs) { // préférences du profil, lues au démarrage (ex. mode développeur des extensions)
+    mkdirSync(join(profile, 'Default'), { recursive: true });
+    writeFileSync(join(profile, 'Default', 'Preferences'), JSON.stringify(prefs));
+  }
   const args = [
     '--remote-debugging-pipe',
     '--enable-unsafe-extension-debugging',
@@ -33,7 +37,7 @@ export async function launch({ headless = true, extraArgs = [] } = {}) {
     ...extraArgs,
     'about:blank',
   ];
-  const child = spawn(findChrome(), args, { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
+  const child = spawn(exe || findChrome(), args, { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
   const w = child.stdio[3], r = child.stdio[4];
   let nextId = 1, buf = '';
   const pending = new Map();

@@ -467,6 +467,7 @@ async function openSettings(first) {
   form.verify_ssl.checked = s.verify_ssl;
   form.auto_refresh.checked = s.auto_refresh;
   form.timeout.value = s.timeout;
+  form.update_check.checked = s.update_check;
   (form.querySelector(`input[name=theme][value="${s.theme}"]`) || form.querySelector("input[name=theme]")).checked = true;
   moveLens();
   $("settings-intro").hidden = !first;
@@ -485,6 +486,7 @@ function readSettings() {
     auto_refresh: form.auto_refresh.checked,
     timeout: parseInt(form.timeout.value, 10) || 30,
     theme: form.querySelector("input[name=theme]:checked")?.value || "system",
+    update_check: form.update_check.checked,
   };
 }
 
@@ -564,13 +566,51 @@ function showLog(lines, err) {
   }));
 }
 
-async function openIntegration() {
+async function openIntegration(focusExtension) {
   closeDialogs();
   showLog([]);
   $("int-token").textContent = "••••••••••••••••";
   await renderIntegration();
+  if (U) renderExt(U.ext);
   $("dlg-integration").showModal();
+  if (focusExtension === true) {
+    const box = $("ext-box");
+    box.scrollIntoView({ block: "center", behavior: "smooth" });
+    box.classList.remove("flash");
+    void box.offsetWidth;
+    box.classList.add("flash");
+  }
 }
+
+function renderExt(ext) {
+  if (!ext) return;
+  $("ext-dir").textContent = ext.dir;
+  $("ext-dir").title = ext.dir;
+  const seen = ext.seen;
+  const badge = $("ext-badge");
+  let state, cls = "", label = "", steps = true;
+  if (!seen) {
+    state = "Aucune extension ne s'est encore signalée. Pour l'installer, chargez ce dossier dans le navigateur :";
+  } else if (seen.managed) {
+    [cls, label, steps] = ["on", "Mise à jour automatique", false];
+    state = seen.version === ext.bundled
+      ? `Extension ${seen.version} chargée depuis ce dossier : elle suit les mises à jour de l'application.`
+      : `Extension ${seen.version} chargée depuis ce dossier : elle passera d'elle-même à la version ${ext.bundled}.`;
+  } else {
+    [cls, label] = ["partial", "Autre dossier"];
+    state = `Extension ${seen.version} chargée depuis un autre dossier : elle ne se mettra pas à jour toute seule. Chargez plutôt celui-ci :`;
+  }
+  $("ext-state").textContent = state;
+  badge.className = cls;
+  badge.textContent = label;
+  $("ext-steps").hidden = !steps;
+}
+$("ext-copy").addEventListener("click", async () => {
+  if (!U) return;
+  await navigator.clipboard.writeText(U.ext.dir);
+  toast("ok", "Chemin du dossier copié", 2000);
+});
+$("ext-open").addEventListener("click", () => invoke("open_extension_folder"));
 
 $("int-register").addEventListener("click", async (e) => {
   const b = e.currentTarget;
@@ -616,6 +656,111 @@ $("int-copy").addEventListener("click", async () => {
   toast("ok", "Jeton copié", 2000);
 });
 $("int-data").addEventListener("click", () => invoke("open_data_folder"));
+
+// -- mises à jour ------------------------------------------------------------------------ //
+let U = null;            // état publié par le module de mise à jour
+let wantResult = false;  // recherche lancée depuis les réglages : ouvrir la fenêtre si trouvée
+let notesFor = "";
+
+const updBusy = (u) => u.phase === "downloading" || u.phase === "installing";
+const updPct = (u) => (u.progress[1] ? Math.min(100, Math.floor((u.progress[0] * 100) / u.progress[1])) : 0);
+
+function renderUpdate(u) {
+  U = u;
+  const busy = updBusy(u);
+  $("upd-pill").hidden = !(u.available || busy);
+  $("upd-pill-text").textContent = u.phase === "installing" ? "Installation…"
+    : busy ? `Téléchargement ${updPct(u)} %` : `Version ${u.latest?.version} disponible`;
+  $("set-upd-status").textContent = u.phase === "checking" ? "Recherche…"
+    : u.available ? `Version ${u.latest.version} disponible`
+    : u.phase === "uptodate" ? `À jour (${u.current})`
+    : u.error ? "Vérification impossible" : `Version ${u.current}`;
+  $("set-upd-status").title = u.error || (u.checked ? `Dernière vérification : ${u.checked}` : "");
+  $("btn-upd-check").classList.toggle("spin", u.phase === "checking");
+  if ($("dlg-update").open) fillUpdate();
+  if ($("dlg-integration").open) renderExt(u.ext);
+  if (wantResult && u.phase !== "checking") {
+    wantResult = false;
+    if (u.available) openUpdate();
+    else if (u.phase === "uptodate") toast("ok", `Vous avez la dernière version (${u.current}).`, 3000);
+  }
+}
+
+/** Notes de version (Markdown de GitHub) : la partie française, en HTML simple. */
+function renderNotes(md) {
+  const parts = String(md || "").split(/^\s*---\s*$/m);
+  const text = (parts.length > 1 ? parts[parts.length - 1] : parts[0]).trim();
+  const inline = (s) => esc(s)
+    .replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\*([^*]+)\*/g, "<i>$1</i>")
+    .replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1");
+  const out = [];
+  let list = null, para = null;
+  const flush = () => {
+    if (list) out.push(`<ul>${list.map((x) => `<li>${x}</li>`).join("")}</ul>`);
+    if (para) out.push(`<p>${para.join(" ")}</p>`);
+    list = para = null;
+  };
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trimEnd();
+    if (/^\s*\|/.test(line)) { flush(); continue; }           // tableaux : omis
+    const li = /^\s*[-*]\s+(.*)$/.exec(line);
+    if (li) { if (para) flush(); (list = list || []).push(inline(li[1])); continue; }
+    if (list && /^\s{2,}\S/.test(line)) { list[list.length - 1] += " " + inline(line.trim()); continue; }
+    if (!line.trim()) { flush(); continue; }
+    const h = /^#{1,6}\s+(.*)$/.exec(line);
+    if (h) { flush(); out.push(`<h4>${inline(h[1])}</h4>`); continue; }
+    if (list) flush();
+    (para = para || []).push(inline(line.trim()));
+  }
+  flush();
+  return out.join("");
+}
+
+function fillUpdate() {
+  const u = U;
+  if (!u) return;
+  const busy = updBusy(u);
+  $("upd-title").textContent = u.available ? `Torrent Uploader ${u.latest.version}` : "Mise à jour";
+  $("upd-intro").textContent = u.available
+    ? `Une nouvelle version est disponible (vous avez la ${u.current}). L'application la télécharge depuis GitHub, vérifie son empreinte puis redémarre : la file d'attente et les réglages sont conservés, et l'extension suit.`
+    : u.phase === "checking" ? "Recherche d'une nouvelle version…"
+    : u.phase === "uptodate" ? `Vous avez la dernière version (${u.current}).` : `Version installée : ${u.current}.`;
+  const version = u.available ? u.latest.version : "";
+  if (notesFor !== version) {
+    notesFor = version;
+    $("upd-notes").innerHTML = version ? renderNotes(u.latest.notes) : "";
+  }
+  $("upd-bar").hidden = !busy;
+  $("upd-fill").style.width = `${u.phase === "installing" ? 100 : updPct(u)}%`;
+  const r = $("upd-result");
+  r.className = `result ${u.error ? "err" : ""}`;
+  r.textContent = u.error ? u.error.charAt(0).toUpperCase() + u.error.slice(1)
+    : u.phase === "installing" ? "Vérification et installation… l'application va redémarrer."
+    : busy ? `Téléchargement… ${updPct(u)} %`
+    : u.checked ? `Dernière vérification : ${u.checked}` : "";
+  $("upd-go").hidden = !u.available;
+  $("upd-go").disabled = busy;
+  $("upd-go").classList.toggle("spin", busy);
+  $("upd-recheck").hidden = u.available;
+  $("upd-recheck").classList.toggle("spin", u.phase === "checking");
+  $("upd-page").hidden = !(u.latest && u.latest.page);
+}
+
+function openUpdate() {
+  closeDialogs();
+  fillUpdate();
+  $("dlg-update").showModal();
+}
+$("upd-pill").addEventListener("click", openUpdate);
+$("upd-go").addEventListener("click", () => {
+  invoke("update_install").catch((e) => toast("warn", String(e), 6000));
+});
+$("upd-recheck").addEventListener("click", () => invoke("update_check"));
+$("upd-page").addEventListener("click", () => invoke("open_release_page", { url: U?.latest?.page || null }));
+$("btn-upd-check").addEventListener("click", () => {
+  wantResult = true;
+  invoke("update_check");
+});
 
 function closeDialogs() {
   document.querySelectorAll("dialog[open]").forEach((d) => d.close());
@@ -679,7 +824,11 @@ async function boot() {
   $("int-port").textContent = info.port;
   await T.event.listen("state", (e) => render(e.payload));
   await T.event.listen("toast", (e) => toast(e.payload.level, e.payload.text));
+  await T.event.listen("update", (e) => renderUpdate(e.payload));
+  await T.event.listen("panel", (e) => { if (e.payload === "extension") openIntegration(true); });
   render(st);
+  renderUpdate(await invoke("update_state"));
+  if (info.justUpdated) setTimeout(() => toast("ok", `Torrent Uploader ${info.version} est installé.`, 6000), 600);
   requestAnimationFrame(() => requestAnimationFrame(() => {
     root.classList.remove("boot");
     invoke("ready");

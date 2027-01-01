@@ -31,7 +31,7 @@ Les torrents peuvent arriver de trois façons :
 7. [Dossier surveillé et envoi automatique](#7-dossier-surveillé-et-envoi-automatique)
 8. [Réglages](#8-réglages)
 9. [Données et sécurité](#9-données-et-sécurité)
-10. [Passer de la version 2 à la version 3](#10-passer-de-la-version-2-à-la-version-3)
+10. [Mises à jour](#10-mises-à-jour)
 11. [Désinstallation](#11-désinstallation)
 12. [En cas de problème](#12-en-cas-de-problème)
 13. [Fonctionnement](#13-fonctionnement)
@@ -200,10 +200,14 @@ fermée** (messagerie native).
 
 1. Dans l'application : **Intégration → Activer**. C'est indispensable : cela déclare le relais à
    Chrome.
-2. Décompressez l'extension dans un dossier où elle restera, puis ouvrez `chrome://extensions`.
+2. Toujours dans **Intégration**, la section **Extension du navigateur** indique le dossier où
+   l'application tient l'extension à jour (`%APPDATA%\TorrentUploader\extension`) : copiez son
+   chemin avec le bouton prévu. Ouvrez ensuite `chrome://extensions`.
 3. En haut à droite, activez le **Mode développeur**.
-4. Cliquez sur **Charger l'extension non empaquetée** et choisissez le dossier de l'extension (celui
-   qui contient `manifest.json`).
+4. Cliquez sur **Charger l'extension non empaquetée** et choisissez ce dossier. Chargée depuis là,
+   l'extension **se met à jour toute seule** avec l'application (voir §10). Le fichier
+   `TorrentUploader-Extension-*.zip` des publications reste utilisable, mais sans cette mise à jour
+   automatique.
 5. Cliquez sur l'icône des extensions (pièce de puzzle), puis sur l'épingle à côté de « Torrent
    Uploader ».
 6. Cliquez sur cette icône : un **point vert** confirme que tout est prêt.
@@ -250,6 +254,7 @@ Dans la barre du bas, à droite des options d'envoi :
 | Actualiser au démarrage | Lire étiquettes et dossiers au démarrage (sinon, bouton d'actualisation). |
 | Délai d'attente | Temps maximal d'attente de la seedbox (60 s par défaut). |
 | Apparence | Système (suit Windows), Clair ou Sombre. |
+| Mises à jour automatiques | Consulter GitHub au démarrage puis toutes les 12 heures ; « Rechercher » le fait tout de suite (voir §10). |
 
 ## 9. Données et sécurité
 
@@ -277,7 +282,31 @@ sans sa clé (comparée en temps constant), n'accepte qu'un en-tête `Host` loca
 peut ni le piloter ni lire ses réponses. Le relais de l'extension n'est utilisable que par
 l'extension déclarée.
 
-## 10. Passer de la version 2 à la version 3
+## 10. Mises à jour
+
+**Application.** Quand une nouvelle version est publiée sur GitHub, une pastille **« Version …
+disponible »** apparaît dans la barre de titre (recherche au démarrage puis toutes les 12 heures, ou
+**Réglages → Rechercher**). Cliquez dessus pour lire les nouveautés, puis sur **Mettre à jour et
+redémarrer** :
+
+1. l'exécutable est téléchargé depuis la page des publications du projet ;
+2. son empreinte SHA-256 est comparée à celle qu'annonce GitHub : au moindre écart, il est rejeté ;
+3. l'application vérifie qu'il démarre, prend sa place (même emplacement : l'intégration à Windows
+   et l'extension restent valables) et redémarre. La file d'attente et les réglages sont conservés.
+
+Si un envoi est en cours, la mise à jour attend qu'il se termine. Si le dossier du programme est
+protégé en écriture (par exemple `C:\Program Files`), installez la nouvelle version à la main depuis
+la page GitHub (lien dans la fenêtre de mise à jour).
+
+**Extension.** L'application contient l'extension de sa version et la recopie dans
+`%APPDATA%\TorrentUploader\extension`. Chargée depuis ce dossier (§6), l'extension constate le
+changement après une mise à jour et se recharge d'elle-même, quand sa fenêtre n'est pas ouverte
+(sinon, un bouton **Recharger l'extension** s'y affiche). Chargée depuis un autre dossier, elle
+signale qu'une version plus récente accompagne l'application et propose de passer au bon dossier.
+
+![Fenêtre de mise à jour](docs/images/mise-a-jour.png)
+
+**Depuis la version 2**
 
 - **Vos réglages sont conservés tels quels** : la version 3 lit le même dossier
   `%APPDATA%\TorrentUploader` et le même `config.json`.
@@ -285,9 +314,9 @@ l'extension déclarée.
   **Intégration** : la fenêtre signale qu'une autre copie est enregistrée ; cliquez sur **Activer**
   pour passer à `TorrentUploader.exe`. Si l'ancienne copie a été supprimée, la bascule se fait toute
   seule au démarrage.
-- **Extension** : remplacez le contenu du dossier de l'extension par la version 3 et cliquez sur la
-  flèche de rechargement dans `chrome://extensions` (ou retirez-la puis chargez-la de nouveau). Son
-  identifiant ne change pas.
+- **Extension** : dans `chrome://extensions`, supprimez l'ancienne, puis chargez le dossier indiqué
+  dans **Intégration → Extension du navigateur** (§6). Son identifiant ne change pas : aucun réglage
+  n'est perdu.
 - Python, `Torrent Uploader.pyw` et `Torrent Uploader.bat` ne sont plus nécessaires.
 
 ## 11. Désinstallation
@@ -348,10 +377,11 @@ l'extension déclarée.
 | `src-tauri/src/service.rs` | service local : instance unique, réception, jeton |
 | `src-tauri/src/nativehost.rs` | relais navigateur → application (lance l'application au besoin) |
 | `src-tauri/src/integration.rs` | associations Windows, hôte natif, raccourci |
+| `src-tauri/src/update.rs`, `extension.rs` | mises à jour depuis GitHub ; extension embarquée et son dossier |
 | `src-tauri/src/commands.rs`, `config.rs`, `paths.rs` | commandes de l'interface, réglages, emplacements |
 | `ui/` | l'interface (HTML, CSS, JavaScript, sans framework) |
 | `chrome-extension/` | l'extension Chrome / Edge (Manifest V3) |
-| `tests/e2e/` | test de bout en bout dans un vrai Chrome (extension → hôte → application) |
+| `tests/e2e/` | tests de bout en bout : vrai Chrome (extension → hôte → application) ; mises à jour (fausse publication locale, Edge pour l'extension) |
 | `tools/` | icônes, captures, notice PDF, dossier de distribution |
 
 Prérequis : [Rust](https://rustup.rs/) (stable, chaîne MSVC avec les outils de compilation C++ de
@@ -363,6 +393,7 @@ cargo test                     # tests unitaires (bac à sable)
 cargo build --release          # target/release/TorrentUploader.exe
 cd ..
 python tests/e2e/run_e2e.py --exe src-tauri/target/release/TorrentUploader.exe
+node tests/e2e/update.mjs src-tauri/target/release/TorrentUploader.exe
 node tools/make_screenshots.mjs
 python tools/build_dist.py
 ```

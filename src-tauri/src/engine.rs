@@ -181,6 +181,11 @@ impl Engine {
         self.st.lock().unwrap().cfg.clone()
     }
 
+    /// Un envoi est en cours (la mise à jour attend qu'il se termine).
+    pub fn is_busy(&self) -> bool {
+        self.st.lock().unwrap().busy
+    }
+
     fn client(&self) -> Client {
         let c = self.config();
         Client::new(&c.url, &c.username, &c.password, c.verify_ssl, c.timeout)

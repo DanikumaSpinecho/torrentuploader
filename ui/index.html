@@ -51,6 +51,9 @@
   <button class="pill" id="link" title="Actualiser la connexion">
     <i class="dot"></i><span class="host" id="link-host"></span><span class="state" id="link-text"></span>
   </button>
+  <button class="pill upd" id="upd-pill" hidden title="Une nouvelle version de Torrent Uploader est disponible">
+    <svg><use href="#i-up"/></svg><span id="upd-pill-text">Mise à jour</span>
+  </button>
   <div class="grow" data-tauri-drag-region></div>
   <button class="tb" id="btn-integration" title="Intégration Windows et navigateur"><svg><use href="#i-plug"/></svg></button>
   <button class="tb" id="btn-settings" title="Réglages (Ctrl+,)"><svg><use href="#i-gear"/></svg></button>
@@ -139,6 +142,10 @@
         </div>
       </div>
     </div>
+    <div class="two">
+      <label class="row" title="Consulte GitHub au démarrage, puis toutes les 12 heures"><span>Mises à jour automatiques</span><span class="switch"><input type="checkbox" name="update_check"><i></i></span></label>
+      <div class="row"><span class="upd-status" id="set-upd-status"></span><button type="button" class="btn" id="btn-upd-check">Rechercher</button></div>
+    </div>
     <p class="result" id="settings-result"></p>
     <footer>
       <span class="ver" id="ver"></span>
@@ -165,6 +172,18 @@
       <button type="button" class="btn danger" id="int-unregister">Retirer</button>
     </div>
     <ul class="log" id="int-log"></ul>
+    <section class="ext-box" id="ext-box">
+      <div class="ext-head"><svg><use href="#i-globe"/></svg><b>Extension du navigateur</b><em id="ext-badge"></em></div>
+      <p class="ext-state" id="ext-state"></p>
+      <div class="kv"><span>Dossier</span><code id="ext-dir"></code>
+        <button type="button" class="btn icon" id="ext-copy" title="Copier le chemin"><svg><use href="#i-copy"/></svg></button>
+        <button type="button" class="btn icon" id="ext-open" title="Ouvrir le dossier"><svg><use href="#i-folder"/></svg></button></div>
+      <ol class="steps" id="ext-steps">
+        <li>Ouvrez <code>chrome://extensions</code> (ou <code>edge://extensions</code>) et activez le <b>Mode développeur</b>.</li>
+        <li>Si Torrent Uploader y figure déjà, chargée depuis un autre dossier, cliquez sur <b>Supprimer</b>.</li>
+        <li>Cliquez sur <b>Charger l'extension non empaquetée</b> et choisissez le dossier ci-dessus.</li>
+      </ol>
+    </section>
     <details class="manual">
       <summary>Connexion manuelle de l'extension</summary>
       <p>Si l'extension ne trouve pas l'application, saisissez ces valeurs dans ses options.</p>
@@ -173,6 +192,21 @@
         <button type="button" class="btn icon" id="int-copy" title="Copier le jeton"><svg><use href="#i-copy"/></svg></button></div>
       <button type="button" class="linkish" id="int-data">Ouvrir le dossier de données</button>
     </details>
+  </form>
+</dialog>
+<dialog class="sheet glass" id="dlg-update">
+  <form method="dialog">
+    <header><h2 tabindex="-1" autofocus id="upd-title">Mise à jour</h2><button class="tb" value="cancel" title="Fermer"><svg><use href="#i-x"/></svg></button></header>
+    <p class="intro" id="upd-intro"></p>
+    <div class="notes" id="upd-notes"></div>
+    <div class="bar" id="upd-bar" hidden><i id="upd-fill"></i></div>
+    <p class="result" id="upd-result"></p>
+    <footer>
+      <button type="button" class="linkish" id="upd-page">Voir la publication sur GitHub</button>
+      <span class="ver"></span>
+      <button type="button" class="btn" id="upd-recheck">Rechercher à nouveau</button>
+      <button type="button" class="btn accent" id="upd-go">Mettre à jour et redémarrer</button>
+    </footer>
   </form>
 </dialog>
 </body>
