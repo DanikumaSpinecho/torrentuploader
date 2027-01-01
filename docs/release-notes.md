@@ -1,5 +1,15 @@
 Send `.torrent` files and magnet links to a ruTorrent / rTorrent seedbox. *Version française ci-dessous.*
 
+**New in 3.0.1 — a calmer interface.**
+
+- The destination (save folder and label) is back at the bottom of the window, across its full
+  width: long paths are readable again. In the list, a long path is shortened from the left so the
+  final folder name always shows.
+- Shades of grey: light greys in the light theme, dark greys in the dark theme. Colour is kept for
+  states only (added, retry, failure).
+- The folder list opens upwards and is fully opaque; notifications now drop from the top.
+- The browser extension uses the same grey palette.
+
 **Version 3 — rewritten in Rust.** A single 4 MB executable that starts instantly, a new translucent
 "liquid glass" interface on the Windows 11 Mica backdrop, and a send engine built so that nothing is
 ever lost:
@@ -24,6 +34,17 @@ the Windows integration to the new executable, then reload the extension (same i
 [README](https://github.com/DanikumaSpinecho/torrentuploader#readme) for details.
 
 ---
+
+**Nouveautés de la 3.0.1 — une interface plus sobre.**
+
+- La destination (dossier d'enregistrement et étiquette) revient en bas de la fenêtre, sur toute sa
+  largeur : les chemins longs sont de nouveau lisibles. Dans la liste, un chemin trop long se
+  raccourcit par la gauche, le nom du dossier final reste toujours visible.
+- Nuances de gris : gris clairs en thème clair, gris foncés en thème sombre. La couleur est réservée
+  aux états (ajouté, nouvel essai, échec).
+- La liste des dossiers s'ouvre vers le haut et est entièrement opaque ; les notifications
+  descendent désormais du haut.
+- L'extension du navigateur adopte la même palette grise.
 
 **Version 3 — réécrite en Rust.** Un seul exécutable de 4 Mo qui démarre instantanément, une nouvelle
 interface translucide façon « verre liquide » sur le fond Mica de Windows 11, et un moteur d'envoi

@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Torrent Uploader — envoi vers la seedbox",
   "short_name": "Torrent Uploader",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "description": "Envoie les .torrent téléchargés et les liens magnet vers l'application Torrent Uploader (seedbox ruTorrent).",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAjJFPqrWouCjcK56I/6szbSznQkktTYWwy9kJj9H1gD0VPGGKaQgYyIfKWXoMyRqKcfIoDEA8hZ8Gz4fnkpOGWENl2iAKWqwLbjrCVPe4w/1xuQQXtt/IajD4keAl4doASTdjej9X3DWR1Iepyb4LfWCOb/DJLKIj73/JZ0xp+5w8GdUUgyuK0wrhc2Ce7s3nfS1+5V6RsZ0Qq2yx5Mt8pujFuCSF86OBp700bcSAbpd7fP4rS0ROis1nxFy0tz9tYNr1o5i57KUE3389VJIsmiU2PnBR10jqyvH3rYuPJhKEnSwne+zUJKI0xsKDBnZypXrhGzorupr+O0XOjEYzRwIDAQAB",
   "minimum_chrome_version": "116",

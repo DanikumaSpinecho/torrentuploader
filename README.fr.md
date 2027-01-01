@@ -90,12 +90,16 @@ les nouveautés rejoignent la fenêtre existante, qui passe au premier plan.
 
 **Choisir la destination**
 
-- **Dossier** et **Étiquette** proposent ce qui est réellement utilisé sur la seedbox, lu au
-  démarrage et par le bouton d'actualisation (<kbd>F5</kbd>). Vous pouvez aussi saisir une valeur
-  nouvelle ; les listes se filtrent pendant la saisie et se parcourent aux flèches du clavier.
+- En bas de la fenêtre, **Dossier d'enregistrement** et **Étiquette** proposent ce qui est
+  réellement utilisé sur la seedbox, lu au démarrage et par le bouton d'actualisation (<kbd>F5</kbd>).
+  Vous pouvez aussi saisir une valeur nouvelle ; les listes se filtrent pendant la saisie et se
+  parcourent aux flèches du clavier.
+- Dans la liste, un chemin trop long se raccourcit par la gauche : le nom du dossier final reste
+  toujours lisible.
 - L'**étoile** ★ fait de la valeur un **favori** : elle reste en tête de liste.
 - Dossier vide : le torrent va dans le dossier par défaut de rTorrent.
-- Les listes restent disponibles même quand la seedbox ne répond pas (avec la date de lecture).
+- Les listes restent disponibles même quand la seedbox ne répond pas ; la date de leur lecture
+  s'affiche en survolant le bouton d'actualisation.
 
 **Envoyer**
 
@@ -112,7 +116,7 @@ l'envoi, et chaque ligne affiche son **état** :
 | Échec | Refus définitif ; la raison est indiquée. Cliquer de nouveau sur « Envoyer » le retente. |
 
 Options sous la destination : **Démarrer immédiatement** (sinon le torrent est ajouté à l'arrêt) et
-**Retirer de la liste après l'envoi**. Survolez une ligne et cliquez sur × pour la retirer ; le
+**Retirer après l'envoi** (la ligne quitte la file une fois le torrent ajouté). Survolez une ligne et cliquez sur × pour la retirer ; le
 bouton corbeille retire les lignes déjà ajoutées (<kbd>Maj</kbd> + clic : toutes).
 
 **Raccourcis clavier** : <kbd>Ctrl</kbd> + <kbd>O</kbd> ajouter des fichiers · <kbd>Ctrl</kbd> +
@@ -228,14 +232,14 @@ fermée** (messagerie native).
 
 ## 7. Dossier surveillé et envoi automatique
 
-Dans la fenêtre principale, sous le bouton **Envoyer** :
+Dans la barre du bas, à droite des options d'envoi :
 
-- **Dossier surveillé** : l'application surveille un dossier (Téléchargements par défaut ; cliquez
+- **Surveiller** (suivi du chemin du dossier) : l'application surveille un dossier (Téléchargements par défaut ; cliquez
   sur le chemin pour en changer) et importe chaque nouveau `.torrent` qui y apparaît. Utile avec un
   autre navigateur que Chrome ou Edge ; inutile avec l'extension. Les fichiers déjà présents sont
   ignorés, et un fichier encore en cours d'écriture n'est pris qu'une fois complet et valide.
 - **Envoyer dès réception** : les torrents reçus du navigateur, d'un double-clic ou du dossier
-  surveillé partent aussitôt vers la seedbox, avec le dossier et l'étiquette affichés au-dessus.
+  surveillé partent aussitôt vers la seedbox, avec le dossier et l'étiquette choisis dans la barre.
   Sinon, ils attendent dans la file jusqu'au clic sur « Envoyer ».
 
 ## 8. Réglages

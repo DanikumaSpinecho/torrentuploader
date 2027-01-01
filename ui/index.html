@@ -79,49 +79,34 @@
     </div>
   </section>
 
-  <aside class="side">
-    <section class="panel glass dest">
-      <div class="panel-head">
-        <h2>Destination</h2>
-        <button class="btn icon" id="btn-refresh" title="Actualiser les dossiers et étiquettes (F5)"><svg><use href="#i-refresh"/></svg></button>
-      </div>
-      <div class="field">
-        <span class="lbl"><svg><use href="#i-folder"/></svg>Dossier</span>
+  <!-- destination : en bas, sur toute la largeur, pour que les chemins restent lisibles -->
+  <section class="panel glass dest">
+    <div class="dest-grid">
+      <div class="field f-dir">
+        <span class="lbl"><svg><use href="#i-folder"/></svg>Dossier d'enregistrement</span>
         <div class="combo" id="combo-dir"></div>
       </div>
-      <div class="field">
+      <div class="field f-label">
         <span class="lbl"><svg><use href="#i-tag"/></svg>Étiquette</span>
         <div class="combo" id="combo-label"></div>
       </div>
-      <label class="row">
-        <span>Démarrer immédiatement</span>
-        <span class="switch"><input type="checkbox" id="opt-start"><i></i></span>
-      </label>
-      <label class="row">
-        <span>Retirer de la liste après l'envoi</span>
-        <span class="switch"><input type="checkbox" id="opt-clear"><i></i></span>
-      </label>
-      <p class="hint" id="cache-time"></p>
-    </section>
-
-    <button class="send" id="btn-send" disabled>
-      <span class="fill" id="send-fill"></span>
-      <span class="send-label"><svg><use href="#i-up"/></svg><b id="send-text">Envoyer</b></span>
-      <kbd>Ctrl ↵</kbd>
-    </button>
-
-    <section class="panel glass watch">
-      <label class="row">
-        <span class="stack"><b><svg><use href="#i-eye-watch"/></svg>Dossier surveillé</b>
-          <button class="path" id="watch-path" title="Changer de dossier"></button></span>
-        <span class="switch"><input type="checkbox" id="watch-on"><i></i></span>
-      </label>
-      <label class="row sub" id="watch-auto-row" title="Les torrents reçus du navigateur, d'un double-clic ou du dossier surveillé partent aussitôt vers la seedbox, avec la destination ci-dessus.">
-        <span>Envoyer dès réception</span>
-        <span class="switch"><input type="checkbox" id="watch-auto"><i></i></span>
-      </label>
-    </section>
-  </aside>
+      <button class="btn icon refresh" id="btn-refresh" title="Actualiser les dossiers et étiquettes (F5)"><svg><use href="#i-refresh"/></svg></button>
+      <button class="send" id="btn-send" disabled>
+        <span class="fill" id="send-fill"></span>
+        <span class="send-label"><svg><use href="#i-up"/></svg><b id="send-text">Envoyer</b></span>
+        <kbd>Ctrl ↵</kbd>
+      </button>
+    </div>
+    <div class="opts">
+      <label class="toggle"><span class="switch"><input type="checkbox" id="opt-start"><i></i></span><span>Démarrer immédiatement</span></label>
+      <label class="toggle"><span class="switch"><input type="checkbox" id="opt-clear"><i></i></span><span>Retirer après l'envoi</span></label>
+      <span class="vsep" aria-hidden="true"></span>
+      <label class="toggle watch"><span class="switch"><input type="checkbox" id="watch-on"><i></i></span>
+        <span>Surveiller</span><button class="path" id="watch-path" title="Changer de dossier"></button></label>
+      <label class="toggle" id="watch-auto-row" title="Les torrents reçus du navigateur, d'un double-clic ou du dossier surveillé partent aussitôt vers la seedbox, avec la destination choisie ici.">
+        <span class="switch"><input type="checkbox" id="watch-auto"><i></i></span><span>Envoyer dès réception</span></label>
+    </div>
+  </section>
 </main>
 
 <div class="drop-overlay" id="drop" aria-hidden="true">
@@ -132,7 +117,7 @@
 
 <dialog class="sheet glass" id="dlg-settings">
   <form method="dialog" id="form-settings" autocomplete="off">
-    <header><h2>Réglages</h2><button class="tb" value="cancel" formnovalidate title="Fermer"><svg><use href="#i-x"/></svg></button></header>
+    <header><h2 tabindex="-1" autofocus>Réglages</h2><button class="tb" value="cancel" formnovalidate title="Fermer"><svg><use href="#i-x"/></svg></button></header>
     <p class="intro" id="settings-intro">Indiquez l'adresse de ruTorrent sur votre seedbox et vos identifiants.</p>
     <label class="input"><span>Adresse de ruTorrent</span><input name="url" placeholder="https://serveur.exemple/rutorrent" spellcheck="false" required></label>
     <div class="two">
@@ -165,7 +150,7 @@
 
 <dialog class="sheet glass" id="dlg-integration">
   <form method="dialog">
-    <header><h2>Intégration</h2><button class="tb" value="cancel" title="Fermer"><svg><use href="#i-x"/></svg></button></header>
+    <header><h2 tabindex="-1" autofocus>Intégration</h2><button class="tb" value="cancel" title="Fermer"><svg><use href="#i-x"/></svg></button></header>
     <p class="intro" id="int-summary"></p>
     <div class="status-grid">
       <div class="stat" id="st-torrent"><svg><use href="#i-file"/></svg><span>Fichiers .torrent</span><em></em></div>

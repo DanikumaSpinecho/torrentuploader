@@ -87,12 +87,15 @@ joins the existing window, which comes to the front.
 
 **Choosing the destination**
 
-- **Dossier** (folder) and **Étiquette** (label) offer what is actually used on the seedbox, read at
-  start-up and with the refresh button (<kbd>F5</kbd>). You can also type a new value; the lists
-  filter as you type and can be driven with the arrow keys.
+- At the bottom of the window, **Dossier d'enregistrement** (save folder) and **Étiquette** (label)
+  offer what is actually used on the seedbox, read at start-up and with the refresh button
+  (<kbd>F5</kbd>). You can also type a new value; the lists filter as you type and can be driven with
+  the arrow keys.
+- In the list, a long path is shortened from the left, so the final folder name always shows.
 - The **star** ★ makes the value a **favourite**: it stays at the top of the list.
 - Empty folder: the torrent goes to rTorrent's default folder.
-- The lists stay available even when the seedbox does not answer (with the date they were read).
+- The lists stay available even when the seedbox does not answer; hover the refresh button to see
+  when they were read.
 
 **Sending**
 
@@ -109,7 +112,7 @@ each row shows its **state**:
 | Échec | Refused for good; the reason is given. Clicking "Envoyer" again retries it. |
 
 Options under the destination: **Démarrer immédiatement** (otherwise the torrent is added stopped)
-and **Retirer de la liste après l'envoi**. Hover a row and click × to remove it; the bin button
+and **Retirer après l'envoi** (the row leaves the queue once the torrent is added). Hover a row and click × to remove it; the bin button
 removes the rows already added (<kbd>Shift</kbd> + click: everything).
 
 **Keyboard shortcuts**: <kbd>Ctrl</kbd> + <kbd>O</kbd> add files · <kbd>Ctrl</kbd> + <kbd>V</kbd>
@@ -219,14 +222,14 @@ unpacked".
 
 ## 7. Watched folder and automatic sending
 
-In the main window, under the **Envoyer** button:
+In the bottom bar, right of the sending options:
 
-- **Dossier surveillé**: the application watches a folder (Downloads by default; click the path to
+- **Surveiller** (followed by the folder path): the application watches a folder (Downloads by default; click the path to
   change it) and imports each new `.torrent` that appears there. Useful with a browser other than
   Chrome or Edge; pointless with the extension. Files already there are ignored, and a file still
   being written is only taken once complete and valid.
 - **Envoyer dès réception**: torrents received from the browser, from a double-click or from the
-  watched folder are sent to the seedbox straight away, with the folder and label shown above.
+  watched folder are sent to the seedbox straight away, with the folder and label chosen in the bar.
   Otherwise they wait in the queue until you click "Envoyer".
 
 ## 8. Settings

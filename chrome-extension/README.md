@@ -61,7 +61,7 @@ needed to pack the extension under the same ID.
 
 | Message | Reply |
 |---|---|
-| `{"action": "ping"}` | `{"ok": true, "app": "Torrent Uploader", "version": "3.0.0", "running": true}` |
+| `{"action": "ping"}` | `{"ok": true, "app": "Torrent Uploader", "version": "3.0.1", "running": true}` |
 | `{"action": "show"}` | opens the application or brings it to the front |
 | `{"action": "add", "items": [...]}` | `{"ok": true, "accepted": 1, "errors": [], "launched": false}` |
 

@@ -63,7 +63,7 @@ Message (JSON) → réponse :
 
 | Message | Réponse |
 |---|---|
-| `{"action": "ping"}` | `{"ok": true, "app": "Torrent Uploader", "version": "3.0.0", "running": true}` |
+| `{"action": "ping"}` | `{"ok": true, "app": "Torrent Uploader", "version": "3.0.1", "running": true}` |
 | `{"action": "show"}` | ouvre l'application ou la met au premier plan |
 | `{"action": "add", "items": [...]}` | `{"ok": true, "accepted": 1, "errors": [], "launched": false}` |
 

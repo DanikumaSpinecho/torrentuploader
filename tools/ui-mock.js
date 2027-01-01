@@ -16,11 +16,12 @@
     ],
     busy: true, refreshing: false, progress: [1, 4],
     link: { level: "ok", text: "connectée" }, host: "seedbox.exemple.net",
-    dirs: ["/home/user/downloads", "/home/user/downloads/films", "/home/user/downloads/series", "/home/user/downloads/linux"],
-    labels: ["Films", "Séries", "Linux", "Musique"],
-    favoriteDirs: ["/home/user/downloads/films"], favoriteLabels: ["Films"],
+    dirs: ["/home/user/downloads/rtorrent", "/home/user/downloads/rtorrent/Documentaires", "/home/user/downloads/rtorrent/Films",
+      "/home/user/downloads/rtorrent/Films/4K HDR", "/home/user/downloads/rtorrent/Linux ISO", "/home/user/downloads/rtorrent/Séries"],
+    labels: ["Documentaires", "Films", "Linux", "Musique", "Séries"],
+    favoriteDirs: ["/home/user/downloads/rtorrent/Films"], favoriteLabels: ["Films"],
     cacheTime: "31/12/2026 14:05",
-    dest: { dir: "/home/user/downloads/films", label: "Films", start: true, clear: false },
+    dest: { dir: "/home/user/downloads/rtorrent/Films", label: "Films", start: true, clear: false },
     configured: true, watch: { enabled: true, folder: "C:\\Users\\moi\\Downloads", autoSend: false },
     theme: params.get("theme") || "dark",
   };
@@ -28,7 +29,7 @@
   const snap = () => JSON.parse(JSON.stringify(st));
   const settings = { url: "https://seedbox.exemple.net/rutorrent", username: "moi", password: "secret", verify_ssl: true, timeout: 30, auto_refresh: true, theme: st.theme };
   const cmds = {
-    app_info: () => ({ version: "3.0.0", backdrop: "none", serverOk: true, port: 38471, token: "demo-token", dataDir: "", exe: "" }),
+    app_info: () => ({ version: "3.0.1", backdrop: "none", serverOk: true, port: 38471, token: "demo-token", dataDir: "", exe: "" }),
     get_state: snap, ready: () => {}, get_settings: () => settings,
     add_entries: ({ entries }) => { entries.forEach((e) => st.items.push({ id: ++id, kind: e.startsWith("magnet:") ? "magnet" : "file", name: e.slice(0, 40), size: 0, files: 0, status: "pending", message: "" })); emit("state", snap()); return { added: entries.length, skipped: 0, errors: [] }; },
     remove_items: ({ ids }) => { st.items = st.items.filter((i) => !ids.includes(i.id)); emit("state", snap()); },
@@ -47,4 +48,5 @@
     webview: { getCurrentWebview: () => ({ onDragDropEvent() {} }) },
   };
   if (params.get("dialog")) setTimeout(() => document.getElementById(params.get("dialog")).click(), 600);
+  if (params.get("combo")) setTimeout(() => document.querySelector(`#combo-${params.get("combo")} input`).focus(), 600);
 })();

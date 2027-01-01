@@ -191,10 +191,12 @@ function renderDest() {
   comboLabel.setValue(S.dest.label);
   $("opt-start").checked = S.dest.start;
   $("opt-clear").checked = S.dest.clear;
-  $("cache-time").textContent = !S.configured ? ""
+  const when = !S.configured ? ""
     : S.refreshing ? "Actualisation des listes…"
     : S.cacheTime ? `Listes actualisées le ${S.cacheTime}` : "Listes pas encore actualisées";
-  $("btn-refresh").classList.toggle("spinning", S.refreshing);
+  const rb = $("btn-refresh");
+  rb.title = `Actualiser les dossiers et étiquettes (F5)${when ? `\n${when}` : ""}`;
+  rb.classList.toggle("spinning", S.refreshing);
 }
 
 function renderWatch() {
@@ -233,6 +235,7 @@ class Combo {
       if (this.root.contains(document.activeElement)) return;
       this.close();
       this.commit(this.input.value);
+      this.showEnd();
     }, 100));
     root.querySelector(".chev").addEventListener("mousedown", (e) => {
       e.preventDefault();
@@ -257,6 +260,7 @@ class Combo {
     this.value = v;
     if (document.activeElement !== this.input) this.input.value = v;
     this.updateStar();
+    this.showEnd();
   }
   open(filter) {
     this.filtering = filter;
@@ -276,7 +280,7 @@ class Combo {
     this.visible.forEach((v, i) => {
       if (i === favs.length && favs.length && rest.length) this.pop.append(el("div", "sep-line"));
       const o = el("div", "opt", `<span></span><button class="fav" type="button" tabindex="-1">${icon("star")}</button>`);
-      o.firstChild.textContent = v || "(aucune)";
+      this.label(o.firstChild, v);
       o.title = v;
       const f = o.querySelector(".fav");
       const on = this.favs.includes(v);
@@ -289,6 +293,20 @@ class Combo {
     });
     this.setActive(this.visible.indexOf(this.input.value.trim()), true);
     this.root.classList.add("open");
+  }
+  // Un chemin long se raccourcit par la gauche : le dossier final reste toujours lisible.
+  label(span, v) {
+    const cut = this.isDir ? v.replace(/\/+$/, "").lastIndexOf("/") : -1;
+    if (cut <= 0) { span.textContent = v || "(aucune)"; return; }
+    const parent = el("i", "parent");
+    parent.textContent = `\u200e${v.slice(0, cut + 1)}\u200e`; // marques LTR : les « / » restent en place malgré direction:rtl
+    const leaf = el("b", "leaf");
+    leaf.textContent = v.slice(cut + 1);
+    span.replaceChildren(parent, leaf);
+  }
+  // Champ au repos : on montre la fin du chemin, la partie qui distingue les dossiers.
+  showEnd() {
+    if (document.activeElement !== this.input) this.input.scrollLeft = this.input.scrollWidth;
   }
   close() { this.root.classList.remove("open"); }
   setActive(i, scroll) {
@@ -319,6 +337,7 @@ class Combo {
     this.close();
     this.commit(v);
     this.input.blur();
+    this.showEnd();
   }
   commit(v) {
     v = v.trim();

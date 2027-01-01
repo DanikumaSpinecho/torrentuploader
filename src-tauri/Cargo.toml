@@ -1,6 +1,6 @@
 [package]
 name = "torrent-uploader"
-version = "3.0.0"
+version = "3.0.1"
 description = "Envoi de torrents et de liens magnet vers une seedbox ruTorrent"
 license = "GPL-3.0-or-later"
 edition = "2021"
